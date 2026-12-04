@@ -1,4 +1,4 @@
-import { HttpError } from '../../lib/http-error.js';
+import { HttpError } from './http-error.js';
 
 export type PageQuery = { cursor?: string; limit?: number };
 type Cursor = { at: string; id: string };

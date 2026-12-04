@@ -3,6 +3,8 @@ import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { registerLibrary } from './modules/library/routes.js';
+import { registerOpenApi } from './lib/openapi.js';
 import { HttpError } from './lib/http-error.js';
 import { registerHistory } from './modules/history/routes.js';
 import type { PrismaClient } from './generated/prisma/client.js';
@@ -18,6 +20,7 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
     logger: config.nodeEnv === 'test' ? false : { level: config.logLevel,
       redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body', 'res.headers.set-cookie'] },
   });
+  await registerOpenApi(app, config);
   await app.register(cors, { origin: config.frontendOrigin, credentials: true });
   await app.register(helmet);
   await app.register(rateLimit, { max: 60, timeWindow: '1 minute' });
@@ -35,8 +38,12 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
   app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: {
     code: 'NOT_FOUND', message: 'Rota não encontrada.', requestId: request.id,
   } }));
-  app.get('/api/v1/health/live', async () => ({ status: 'ok' }));
-  app.get('/api/v1/health/ready', async (_request, reply) => {
+  app.get('/api/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+  app.get('/api/v1/health/live', { schema: { response: { 200: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ok'] } } } } } }, async () => ({ status: 'ok' }));
+  app.get('/api/v1/health/ready', { schema: { response: {
+    200: { type: 'object', required: ['status', 'database'], properties: { status: { type: 'string', enum: ['ok'] }, database: { type: 'string', enum: ['up'] } } },
+    503: { type: 'object', required: ['status', 'database'], properties: { status: { type: 'string', enum: ['unavailable'] }, database: { type: 'string', enum: ['down'] } } },
+  } } }, async (_request, reply) => {
     try {
       await dependencies.checkDatabase();
       return { status: 'ok', database: 'up' };
@@ -44,7 +51,10 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
       return reply.status(503).send({ status: 'unavailable', database: 'down' });
     }
   });
-  if (dependencies.database) registerHistory(app, config, dependencies.database);
+  if (dependencies.database) {
+    registerHistory(app, config, dependencies.database);
+    registerLibrary(app, dependencies.database);
+  }
   app.addHook('onClose', dependencies.closeDatabase);
   return app;
 }

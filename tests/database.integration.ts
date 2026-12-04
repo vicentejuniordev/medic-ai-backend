@@ -19,8 +19,9 @@ test('PostgreSQL: readiness, seed, idempotência e exclusão em cascata', async 
   });
   assert.equal((await app.inject('/api/v1/health/ready')).statusCode, 200);
   assert.equal(await db.topic.count(), 4);
-  assert.equal(await db.resource.count(), 3);
-  assert.equal(await db.resource.count({ where: { status: 'PUBLISHED' } }), 0);
+  const seedUrls = ['https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/', 'https://www.gov.br/saude/pt-br/vacinacao', 'https://bvsms.saude.gov.br/bvs/publicacoes/guia_alimentar_pop_bras.pdf'];
+  assert.equal(await db.resource.count({ where: { url: { in: seedUrls } } }), 3);
+  assert.equal(await db.resource.count({ where: { url: { in: seedUrls }, status: 'PUBLISHED' } }), 0);
   const session = await db.session.create({ data: { tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 60000) } });
   sessionId = session.id;
   const conversation = await db.conversation.create({ data: { sessionId: session.id, title: 'Teste' } });

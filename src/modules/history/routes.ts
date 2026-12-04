@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../../config/env.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { HttpError } from '../../lib/http-error.js';
-import { decodeCursor, encodeCursor, pageQuerySchema, type PageQuery } from './pagination.js';
+import { decodeCursor, encodeCursor, pageQuerySchema, type PageQuery } from '../../lib/pagination.js';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const publicConversation = (row: { id: string; title: string; createdAt: Date; updatedAt: Date }) => ({
@@ -104,12 +104,12 @@ export function registerHistory(app: FastifyInstance, config: Config, db: Prisma
         status: row.status.toLowerCase(), createdAt: row.createdAt.toISOString(), sources: row.citations })),
       nextCursor: rows.length > limit && last ? encodeCursor(scope, last.createdAt, last.id) : null };
     });
-    history.delete<{ Params: { id: string } }>('/api/v1/conversations/:id', { schema: { params: idParams } }, async (request, reply) => {
+    history.delete<{ Params: { id: string } }>('/api/v1/conversations/:id', { schema: { params: idParams, response: { 204: { type: 'null', description: 'Conversa excluída.' } } } }, async (request, reply) => {
       const result = await db.conversation.deleteMany({ where: { id: request.params.id, sessionId: ownerId(request) } });
       if (!result.count) throw new HttpError(404, 'NOT_FOUND', 'Conversa não encontrada.');
       return reply.code(204).send();
     });
-    history.delete('/api/v1/conversations', async (request, reply) => {
+    history.delete('/api/v1/conversations', { schema: { response: { 204: { type: 'null', description: 'Histórico excluído.' } } } }, async (request, reply) => {
       await db.conversation.deleteMany({ where: { sessionId: ownerId(request) } });
       return reply.code(204).send();
     });

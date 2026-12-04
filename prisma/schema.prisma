@@ -85,7 +85,8 @@ model Resource {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   entries KnowledgeEntry[]
 
-  @@index([status, topicId, id])
+  @@index([status, topicId, createdAt, id])
+  @@index([status, createdAt, id])
 }
 
 model KnowledgeEntry {
