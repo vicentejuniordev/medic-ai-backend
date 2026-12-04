@@ -1,5 +1,9 @@
 # Tasks de implementação
 
+## Critério recorrente de conclusão
+
+Ao concluir cada entrega: revisar código, autorização e uso de recursos; executar typecheck/build e testes pertinentes; conferir os contratos e fluxos do frontend; registrar resultados e distinguir integração revisada de integração efetivamente testada no navegador.
+
 ## Entrega 1 — Fundação
 
 - [x] B01 — Inicializar projeto Node.js 24, TypeScript estrito e scripts.
@@ -24,18 +28,18 @@ Aceite: build e typecheck aprovados; readiness distingue banco disponível/indis
 
 Aceite: preparar banco vazio com migrations; executar seed duas vezes sem duplicatas; testar cascata. Compose fornecido; nesta sessão a validação usa PostgreSQL 18 temporário diretamente, pois Docker não está acessível.
 
-## Entrega 3 — Sessões e histórico (próxima)
+## Entrega 3 — Sessões e histórico
 
-- [ ] B15 — Definir TTL, política de retenção e topologia de cookies.
-- [ ] B16 — Criar sessão com token criptográfico, hash e cookie seguro.
-- [ ] B17 — Implementar autenticação de sessão, proteção CSRF e verificação de origem.
-- [ ] B18 — Criar/listar conversas e paginar mensagens com propriedade no banco.
-- [ ] B19 — Excluir conversa e histórico da sessão; expurgar sessões expiradas.
-- [ ] B20 — Testar isolamento entre sessões, token inválido/expirado e exclusão.
+- [x] B15 — Definir TTL, política de retenção e topologia de cookies.
+- [x] B16 — Criar sessão com token criptográfico, hash e cookie seguro.
+- [x] B17 — Implementar autenticação de sessão, proteção CSRF e verificação de origem.
+- [x] B18 — Criar/listar conversas e paginar mensagens com propriedade no banco.
+- [x] B19 — Excluir conversa e histórico da sessão; expurgar sessões expiradas.
+- [x] B20 — Testar isolamento entre sessões, token inválido/expirado e exclusão.
 
 Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de origem indevida não alteram dados.
 
-## Entrega 4 — Biblioteca
+## Entrega 4 — Biblioteca (próxima)
 
 - [ ] B21 — Implementar GET /topics e GET /resources com busca e paginação.
 - [ ] B22 — Expor somente materiais publicados, com schemas de resposta.
@@ -84,3 +88,15 @@ Validação em 04/12/2026:
 - git diff --check sem erros; ambiente, cliente gerado e dependências ignorados pelo Git.
 
 Veja README para comandos reproduzíveis. A CI foi configurada; sua execução remota depende do envio ao GitHub, fora desta entrega. O Compose não foi executado porque o Docker local não estava acessível. O banco temporário utilizado nos testes foi encerrado após a validação.
+
+### Continuação em 04/12/2026 — B15–B20
+
+- Sessões criptográficas, retomada sem prolongar TTL e cookies seguros por ambiente.
+- Retenção técnica configurável em 1–30 dias; aprovação de produto e política de backups pendentes para publicação.
+- Proteção CSRF por Origin exata + SameSite=Lax + rejeição de Sec-Fetch-Site cross-site.
+- Criação/listagem/exclusão de conversas e mensagens paginadas com propriedade filtrada no PostgreSQL.
+- Expurgo em lotes com exclusão em cascata; agendamento permanece em B39.
+- PostgreSQL 18 isolado: migration e seed repetido; testes de isolamento, cursores, tokens, expiração, cookies, preflight CORS e exclusões.
+- Frontend revisado e seus testes/build verificados em cópia temporária. Integração HTTP ainda pendente de B21–B29 e B30–B33.
+
+Validação da continuação: typecheck/build aprovados; 4 testes HTTP e 3 testes de integração aprovados; comando compilado de expurgo executado com sucesso. Frontend: testes do serviço e build aprovados; não houve teste de ponta a ponta no navegador.

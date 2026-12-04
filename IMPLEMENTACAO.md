@@ -19,7 +19,7 @@ O frontend atual tem quatro temas, três links, respostas simuladas, limite de p
 7. Recuperação de conteúdo e provedor de IA.
 8. Preparação para publicação e operação.
 
-As etapas 1 e 2 formam a primeira entrega. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
+As etapas 1 e 2 formam a primeira entrega. A etapa 3 foi implementada nesta continuação. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
 
 ## 3. Arquitetura
 
@@ -66,17 +66,17 @@ Entradas publicadas serão imutáveis: alteração editorial cria nova entrada/v
 | --- | --- | --- |
 | GET | /health/live | Implementado |
 | GET | /health/ready | Implementado |
-| POST | /sessions | Planejado |
+| POST | /sessions | Implementado |
 | GET | /topics | Planejado |
 | GET | /resources?q=&topicId=&cursor=&limit= | Planejado |
-| POST | /conversations | Planejado |
-| GET | /conversations?cursor=&limit= | Planejado |
-| GET | /conversations/:id/messages?cursor=&limit= | Planejado |
+| POST | /conversations | Implementado |
+| GET | /conversations?cursor=&limit= | Implementado |
+| GET | /conversations/:id/messages?cursor=&limit= | Implementado |
 | POST | /conversations/:id/messages | Planejado |
-| DELETE | /conversations/:id | Planejado |
-| DELETE | /conversations | Planejado |
+| DELETE | /conversations/:id | Implementado |
+| DELETE | /conversations | Implementado |
 
-Listagens usarão `{ items, nextCursor }`, limite padrão 20 e máximo 50. Conversas serão ordenadas por updatedAt + ID; mensagens por createdAt + ID. Cursor inválido deve retornar 400. Datas serão ISO 8601.
+Listagens usarão `{ items, nextCursor }`, limite padrão 20 e máximo 50. Conversas serão ordenadas por updatedAt + ID; mensagens por createdAt + ID. Cursor inválido retorna 400. Cursores opacos incluem data/ID e escopo da sessão/conversa, sem credenciais; nunca substituem o filtro de propriedade. Conversas são descendentes; mensagens ascendentes. A paginação reflete o estado atual: alterações em conversas durante navegação podem mudar sua posição. Datas são ISO 8601.
 
 Criar conversa: `{ "title": "opcional" }`; sem título, usar título provisório e definir pela primeira pergunta. Enviar mensagem:
 
@@ -86,13 +86,15 @@ Criar conversa: `{ "title": "opcional" }`; sem título, usar título provisório
 
 Retorno proposto: `{ userMessage, assistantMessage }`. Mensagem contém `id`, `role` em minúsculas, `content`, `status`, `createdAt` e `sources: [{ title, url }]`. O serviço converte os enums do banco para o contrato público. A mensagem do usuário tem limite de 2.000 caracteres após trim; resposta tem limite próprio no provedor.
 
-Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Documentar schemas de resposta e gerar OpenAPI antes da integração.
+Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 403 para origem não autorizada, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Documentar schemas de resposta e gerar OpenAPI antes da integração.
 
 ## 6. Sessões, privacidade e autorização
 
-Gerar token aleatório criptográfico, enviar em cookie HttpOnly e guardar somente SHA-256 do token. Cookie Secure em produção, SameSite adequado à topologia de implantação e TTL alinhado à sessão. Definir política de retenção antes de habilitar coleta de conversas; sugestão inicial sujeita à aprovação de produto: 30 dias.
+Sessões usam tokens criptográficos de 32 bytes e armazenam somente SHA-256. Cookie HttpOnly, Path=/, SameSite=Lax; em produção, Secure e nome __Host-medic_session, sem Domain. FRONTEND_ORIGIN exige HTTPS em produção. A topologia suportada é de mesmo site (mesmo esquema e domínio registrável), preferencialmente API por proxy no mesmo domínio; desenvolvimento deve usar localhost em ambos os serviços. Sites diferentes são rejeitados por Sec-Fetch-Site.
 
-Não reutilizar o ID público da sessão como credencial. Consultas e exclusões exigem sessão não expirada e filtro de propriedade no banco. Proteger mutações com validação de Origin e estratégia CSRF documentada. CORS isoladamente não substitui essa proteção. Acrescentar rotina de expurgo e política para cópias de segurança.
+A retenção técnica é fixa desde a criação, sem renovação automática: SESSION_TTL_DAYS entre 1 e 30 (padrão 30). POST /sessions retoma uma sessão válida com 200; cria outra com 201 se ausente/inválida/expirada. Retorna somente expiresAt. A aprovação de produto da retenção e dos textos de privacidade, bem como a retenção dos backups, permanece pré-requisito para publicação. Sessões expiradas perdem acesso imediatamente; executar sessions:purge periodicamente para remover dados em cascata, em lotes de até 500 sessões. O agendamento será definido na hospedagem (B39).
+
+Não reutilizar o ID público da sessão como credencial. Consultas e exclusões exigem sessão não expirada e filtro de propriedade no banco. Todas as mutações, inclusive criação de sessão, exigem Origin exatamente igual a FRONTEND_ORIGIN e rejeitam Sec-Fetch-Site: cross-site. Isso, junto a SameSite=Lax e CORS restrito com credentials, constitui a proteção CSRF para a topologia suportada. Clientes de terminal também precisam enviar Origin. GET/HEAD não alteram dados; não há suporte a mutações de clientes cross-site.
 
 Logs guardam método, rota, status, latência e requestId gerado pelo servidor. Não registrar cookies, corpos, texto de mensagens ou URLs completas com pesquisa. Erros HTTP não expõem detalhes de conexão. Segredos ficam no ambiente; `.env` permanece fora do Git.
 
@@ -126,3 +128,9 @@ CI executa npm ci, schema validation, typecheck, build, testes HTTP, migrations,
 - [Prisma 7: introdução e adapter](https://www.prisma.io/docs/orm/v7)
 - [Prisma 7: configuração](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference)
 - [Node.js: versões suportadas](https://nodejs.org/en/about/previous-releases)
+
+## 11. Revisão da continuação — sessões e histórico
+
+B15–B20 implementados. Nenhuma migration adicional foi necessária. Respostas possuem schemas de serialização que omitem tokenHash e sessionId. A criação de sessão tem limite de 10 chamadas/minuto por IP; demais rotas mantêm 60/minuto por processo. O expurgo usa o índice de expiração existente.
+
+Frontend revisado em src/features/chat/service.ts, useChat.ts e App.tsx: ainda usa respostas simuladas e localStorage. A integração HTTP completa permanece em B30–B33, após biblioteca e envio de mensagens. O contrato exige credentials: include, criação/retomada da sessão antes do histórico, paginação e tratamento de 401. sources é uma lista de título/URL; adaptar o campo source único do frontend. Nenhuma importação automática ou alteração no frontend foi feita nesta etapa.

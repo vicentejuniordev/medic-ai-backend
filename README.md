@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Primeira entrega: fundação HTTP, configuração validada, logs técnicos, CORS, headers de segurança, rate limit, health checks, schema, migration e seed. Sessões, biblioteca HTTP, histórico e chat ainda serão implementados. O frontend permanece independente.
+Entregas 1–3: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca HTTP e envio de mensagens ainda serão implementados. O frontend permanece com simulação e histórico local até B30–B33.
 
 ## Executar localmente
 
@@ -36,6 +36,8 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 
 | Comando | Uso |
 | --- | --- |
+| `npm run sessions:purge` | Expurgar sessões expiradas após build (produção) |
+| `npm run sessions:purge:dev` | Expurgar sessões em desenvolvimento |
 | `npm run dev` | Desenvolvimento com recarga |
 | `npm run build` | Gerar Prisma Client e compilar TypeScript |
 | `npm start` | Executar `dist/server.js` |
@@ -68,4 +70,25 @@ Prisma CLI, Client e adapter usam a mesma versão fixa. O override de `effect` e
 
 ## Limites desta entrega
 
-Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login, token de sessão, provedor de IA nem coleta de conversas pela API. Não publicar funcionalidades de histórico antes de implementar autorização e retenção.
+Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário nem provedor de IA. A API permite criar conversas vazias e consultar histórico, mas envio de mensagens depende de B25–B29. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
+
+## Sessões e histórico
+
+Todos os caminhos abaixo usam o prefixo `/api/v1`:
+
+| Método | Caminho | Retorno |
+| --- | --- | --- |
+| POST | /sessions | 201 ao criar, 200 ao retomar; `{ expiresAt }` e cookie na criação |
+| POST | /conversations | 201; `{ id, title, createdAt, updatedAt }`, corpo `{ "title": "opcional" }` |
+| GET | /conversations?limit=20&cursor=... | `{ items, nextCursor }`, mais recentes primeiro |
+| GET | /conversations/:id/messages?limit=20&cursor=... | `{ items, nextCursor }`, ordem cronológica |
+| DELETE | /conversations/:id | 204; 404 para inexistente ou de outra sessão |
+| DELETE | /conversations | 204; apaga apenas o histórico da sessão |
+
+Listas aceitam até 50 itens. Mensagens usam role/status em minúsculas e `sources: [{ title, url }]`. Requisições sem sessão válida retornam 401. `nextCursor: null` indica o fim. Para criar conversa sem título, envie `{}`. Cada erro inclui `{ error: { code, message, requestId } }`.
+
+No frontend, use `fetch(url, { credentials: 'include' })` e `Content-Type: application/json` para corpos JSON. O navegador fornece Origin; clientes como curl devem enviá-lo em POST/DELETE. Reutilize o cookie recebido de POST /sessions. Nunca salve tokens em localStorage. A sessão não renova o prazo ao ser retomada; 401 exige criar nova sessão e limpar o estado remoto da interface.
+
+Desenvolvimento: use `http://localhost:5173` no frontend e `http://localhost:3333` na API (mesmo hostname). Produção: HTTPS, frontend e API no mesmo site, preferencialmente por proxy em um domínio. Sites distintos não são suportados por esta configuração. O cookie de produção usa o prefixo `__Host-`, Secure, HttpOnly e SameSite=Lax.
+
+`SESSION_TTL_DAYS` aceita 1–30, padrão 30; a expiração é fixa e não altera sessões já existentes ao mudar a variável. Acesso a sessões expiradas é bloqueado imediatamente. Após build, agende `npm run sessions:purge` em um único scheduler (por exemplo, a cada hora); o comando remove sessões expiradas e seu histórico em lotes. A implantação ainda precisa definir esse agendamento e a retenção dos backups.
