@@ -1,33 +1,68 @@
 # Fluxo editorial da biblioteca
 
-Este documento define B23. Não há endpoint administrativo nem serviço de edição/publicação nesta entrega. A alteração de dados permanece restrita ao mantenedor do banco, fora da API pública. A implementação do serviço editorial e da base revisada fica para a etapa de preparação de conteúdo (B34), antes da IA. O seed nunca representa aprovação de conteúdo.
+B23 definiu a política; B34 implementa serviço interno, CLI, auditoria e versionamento. Não há endpoint administrativo público. As operações exigem acesso confiável ao ambiente/banco do servidor; os clientes anônimos não podem editar ou publicar. O seed continua com três referências em rascunho e não representa aprovação de conteúdo.
 
-## Responsabilidade e evidência de revisão
+## Revisão e estados
 
-Cada publicação exige revisão humana do material oficial, de sua URL e da descrição educativa. Registrar responsável, data, fonte, versão e justificativa em um registro interno de revisão. `reviewedAt` guarda apenas a data no banco e não substitui esse registro; o schema atual ainda não armazena a identidade do revisor.
+Novos recursos e versões começam em DRAFT, sem reviewedAt. A publicação exige decisão humana previamente registrada, com responsável, justificativa, versão/data da fonte e hash exato do conteúdo revisado. O serviço compara expectedHash, registra EditorialReview (incluindo URL, hash e data) e publica na mesma transação. Hash diferente exige nova revisão; apenas informar um nome ao CLI não substitui revisão humana.
 
-Nesta entrega nenhum dos três recursos iniciais foi revisado ou publicado. A biblioteca vazia é o resultado esperado após o seed.
+Metadados do recurso são editáveis apenas em DRAFT. Para rever um recurso publicado: archiveResource → reopenResource → updateResource → revisão/publicação. Reabrir limpa reviewedAt e arquiva versões publicadas para impedir reaproveitar aprovação do conteúdo com outros metadados. A URL deve ser HTTPS, sem credenciais. Não há download automático da fonte.
 
-## Estados e transições
+Versões revisadas são imutáveis, inclusive depois de arquivadas. Correções usam createVersion, que bloqueia o recurso e aloca número crescente com unicidade `(resourceId, version)` no banco. publishVersion exige recurso publicado/revisado, rascunho de até 6.000 caracteres e hash correto. A publicação arquiva a versão anteriormente publicada; uma versão antiga não pode substituir outra mais recente já revisada. Conteúdo clínico real precisa de responsável habilitado e revisão de contexto/direitos de uso antes disso.
 
-| Estado/transição | Regra |
-| --- | --- |
-| Novo recurso ou entrada → DRAFT | Criar sem `reviewedAt`; material oculto para clientes públicos. |
-| DRAFT → PUBLISHED | Revisar fonte, título, descrição, tema e URL; preencher `reviewedAt` somente após aprovação humana. Publicar recurso não publica suas entradas automaticamente. |
-| DRAFT editado | Invalidar a revisão anterior, limpando `reviewedAt`; revisar novamente antes de publicar. |
-| PUBLISHED → ARCHIVED | Retirar da biblioteca imediatamente. Preservar o registro e todas as relações históricas. |
-| ARCHIVED → nova revisão | Criar nova versão em DRAFT. Não reaproveitar a aprovação anterior. |
+A migration adiciona trigger que impede alterar texto/ID/recurso/número de versão quando ela já foi publicada, revisada, citada ou possui registro de revisão. Status de arquivo pode mudar; snapshots de mensagens não mudam. Recursos/entradas citados continuam protegidos pelas relações existentes. Registros de auditoria acompanham seu alvo; a exclusão de alvos não citados por um operador privilegiado também exclui a auditoria relacionada. A CLI não oferece exclusão. Contas com escrita direta no banco permanecem confiáveis; não há autenticação de revisores pela API.
 
-A API exige simultaneamente `Resource.status = PUBLISHED` e `reviewedAt IS NOT NULL`. Rascunhos e arquivos permanecem ocultos mesmo com uma data de revisão preenchida. A API não expõe entradas de conhecimento, estado editorial nem campos internos.
+## CLI interna
 
-## Versionamento e referências
+```sh
+npm run knowledge:manage -- /caminho/privado/comando.json
+```
 
-Entradas publicadas de `KnowledgeEntry` são imutáveis por política editorial: qualquer correção gera outro ID e uma versão superior dentro do mesmo recurso. Manter a versão antiga para rastreabilidade; arquivá-la quando necessário. O futuro serviço deve gerar versões em transação, garantir unicidade de `(resourceId, version)` e impedir edição de conteúdo publicado. Essas garantias de escrita ainda não são implementadas nesta entrega.
+O comando recebe JSON de até 32 KiB e imprime apenas ID/status/hash/versão, sem despejar conteúdo nos logs. As ações são createResource, updateResource, inspectResource, publishResource, archiveResource, reopenResource, createVersion, inspectVersion, publishVersion e archiveVersion. IDs UUID são os do banco. Não armazene chaves ou dados de pacientes nesses arquivos.
 
-Para alterar título, descrição, tema ou URL de recurso publicado, arquivar o recurso, criar/revisar outro rascunho e publicar somente após aprovação. URLs são únicas; quando a URL não mudar, a revisão dos metadados ocorre com o recurso oculto (ARCHIVED → DRAFT, limpar `reviewedAt`), preservando as entradas já citadas e os snapshots existentes. Nunca alterar retroativamente o texto de uma entrada publicada.
+Criar rascunho sintético para desenvolvimento (não executar em produção):
 
-As citações de mensagens guardam snapshots de título/URL e vínculo com a versão exata da entrada. Arquivamento não apaga referências históricas. As relações de banco impedem apagar um recurso com entradas ou uma entrada citada. Novas respostas da futura IA devem recuperar apenas entradas e recursos publicados e revisados; a implementação e os testes dessa recuperação pertencem a B34–B36.
+```json
+{
+  "action": "createResource",
+  "data": {
+    "topicId": "prevention",
+    "title": "Recurso sintético para testes",
+    "description": "Fixture técnica sem orientação clínica",
+    "url": "https://example.org/recurso-sintetico"
+  }
+}
+```
 
-## Critério antes da publicação do produto
+Criar uma versão separada do recurso:
 
-Revisar e aprovar os materiais iniciais, implementar os controles de escrita do serviço editorial antes de permitir edição por uma aplicação administrativa e validar os textos de privacidade. Não converter automaticamente os rascunhos do seed em publicações para preencher a interface.
+```json
+{
+  "action": "createVersion",
+  "resourceId": "<id-do-recurso>",
+  "content": "Texto sintético para verificar a rastreabilidade do sistema."
+}
+```
+
+Para registrar uma publicação **depois de revisão humana**, use o hash correspondente ao recurso/versão revisado:
+
+```json
+{
+  "action": "publishResource",
+  "id": "<id-do-recurso>",
+  "review": {
+    "expectedHash": "<hash-do-conteudo-revisado>",
+    "reviewer": "<responsavel-pela-revisao>",
+    "rationale": "<evidencia-e-justificativa-da-aprovacao>",
+    "sourceVersion": "<versao-ou-data-da-fonte-revisada>"
+  }
+}
+```
+
+publishVersion usa a mesma estrutura, com o ID e hash da entrada. Publicar recurso não publica versão automaticamente. A inspeção imprime o hash atual para comparação; revise o texto e os metadados reais, não apenas o hash. O histórico de revisões fica em EditorialReview, fora dos contratos públicos.
+
+## Aplicação da migration
+
+A migration `202612040005_knowledge_editorial` adiciona unicidade de versão, versão positiva, auditoria, quota diária, trigger e índice GIN por expressão. Ela recusa duplicatas ou versões não positivas existentes, sem renumerar silenciosamente citações. Antes de aplicar em ambiente com dados reais, confira essas condições, backup e janela de criação do índice. A aplicação em banco vazio e a atualização de banco com as quatro migrations anteriores são verificadas em ambientes isolados.
+
+O schema Prisma não representa índice por expressão, trigger ou CHECKs; esses controles permanecem no SQL versionado. O seed não cria entradas nem aprova os materiais reais. A recuperação textual e seus limites estão em [GROUNDING.md](GROUNDING.md); B34 só será concluída integralmente após preparar/revisar a base real e B37 após avaliar/aprovar o conjunto de liberação.

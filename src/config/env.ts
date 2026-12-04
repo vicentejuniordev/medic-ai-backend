@@ -1,4 +1,5 @@
 export type Config = {
+  ai: { provider: 'deterministic' } | { provider: 'gemini'; apiKey: string; model: string; maxInputTokens: number; maxOutputTokens: number; maxContextChars: number; dailyGenerations: number };
   nodeEnv: 'development' | 'test' | 'production';
   sessionTtlDays: number;
   chatTimeoutMs: number;
@@ -27,6 +28,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!Number.isInteger(chatTimeoutMs) || chatTimeoutMs < 100 || chatTimeoutMs > 30000) throw new Error('CHAT_TIMEOUT_MS deve estar entre 100 e 30000');
   const logLevel = env.LOG_LEVEL ?? 'info';
   if (!['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'].includes(logLevel)) throw new Error('LOG_LEVEL inválido');
-  return { chatTimeoutMs, sessionTtlDays, nodeEnv: nodeEnv as Config['nodeEnv'], host: env.HOST ?? '127.0.0.1', port,
+  const provider = env.CHAT_PROVIDER ?? 'deterministic';
+  if (!['deterministic', 'gemini'].includes(provider)) throw new Error('CHAT_PROVIDER inválido');
+  const boundedInt = (key: string, fallback: number, min: number, max: number) => {
+    const value = Number(env[key] ?? fallback);
+    if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${key} fora dos limites`);
+    return value;
+  };
+  let ai: Config['ai'] = { provider: 'deterministic' };
+  if (provider === 'gemini') {
+    if (nodeEnv === 'production') throw new Error('Gemini ainda não liberado para produção: concluir a revisão B37');
+    if (!env.GEMINI_API_KEY?.trim()) throw new Error('GEMINI_API_KEY obrigatória para Gemini');
+    const model = env.GEMINI_MODEL ?? '';
+    if (!/^gemini-[a-zA-Z0-9.-]{1,100}$/.test(model)) throw new Error('GEMINI_MODEL obrigatório e inválido');
+    ai = { provider: 'gemini', apiKey: env.GEMINI_API_KEY.trim(), model,
+      maxInputTokens: boundedInt('AI_MAX_INPUT_TOKENS', 6000, 100, 16000),
+      maxOutputTokens: boundedInt('AI_MAX_OUTPUT_TOKENS', 1536, 128, 2048),
+      maxContextChars: boundedInt('AI_MAX_CONTEXT_CHARS', 12000, 1000, 20000),
+      dailyGenerations: boundedInt('AI_DAILY_GENERATIONS', 100, 1, 10000),
+    };
+  }
+  return { ai, chatTimeoutMs, sessionTtlDays, nodeEnv: nodeEnv as Config['nodeEnv'], host: env.HOST ?? '127.0.0.1', port,
     databaseUrl: env.DATABASE_URL, frontendOrigin, logLevel: logLevel as Config['logLevel'] };
 }

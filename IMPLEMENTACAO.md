@@ -168,3 +168,12 @@ Detalhes de status, repetição, recuperação e integração estão em docs/CHA
 Concluída no repositório `../medic-ai-frontend`; contratos e detalhes em docs/CHAT.md. O serviço usa proxy de mesma origem, credentials include, sessão antes do histórico e IDs do servidor. O hook trata 401, falhas de rede, retry com mesmo clientMessageId, paginação e exclusões remotas. A biblioteca usa busca remota e renderiza somente os materiais retornados pela API. Fontes são múltiplas, com título/URL. Textos descrevem histórico no servidor e demonstração sem IA. O legado local é preservado, sem importação automática; um importador opt-in permanece fora da implementação atual.
 
 Build e 8 testes do serviço frontend passaram. A integração foi efetivamente testada em Chromium headless com API compilada/PostgreSQL isolado, incluindo perda de resposta após persistência, replay sem duplicatas, reload, cookie HttpOnly, 401 e exclusões. Fixtures sintéticas em viewport mobile verificaram paginação, múltiplas fontes e erros. Nenhum material do seed foi publicado. Revisão visual manual, base revisada, recuperação e IA continuam pendentes nas próximas etapas.
+
+
+## 15. Entrega 7 experimental — Gemini
+
+A infraestrutura de B34 e os controles técnicos de B35/B36 foram implementados: serviço/CLI editorial com revisão vinculada ao hash, histórico de revisão, versões imutáveis e busca textual PostgreSQL com índice GIN; adaptador Gemini por fetch, preflight de tokens, seleção extrativa estruturada, limites e quota diária compartilhada. O provedor padrão permanece demonstrativo. GET /api/v1/capabilities permite ao frontend identificar o modo e informar o envio ao provedor.
+
+B34 ainda depende de preparar/revisar a base real; B37 depende de avaliação com o modelo real e aprovação humana do conjunto em evals/educational-cases.json. A configuração Gemini é experimental e recusada em produção até essa aprovação ser registrada em entrega posterior. Nenhum material do seed foi publicado e nenhuma chamada ao Google foi feita nesta validação.
+
+Testes: 12 HTTP/unitários e 19 de integração PostgreSQL; schema/typecheck/build aprovados; migrations em banco vazio e atualização de banco legado sintético sem perda; migrate diff sem diferenças. Frontend: 9 testes/build e Chromium headless com API real em demonstração e modo experimental com base vazia; seleção com múltiplas fontes e paginação exercitadas por fixtures. Políticas, configuração, evidências e limites detalhados em docs/GROUNDING.md, docs/EDITORIAL.md e TASKS.md.

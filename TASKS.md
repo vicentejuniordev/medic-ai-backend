@@ -64,9 +64,11 @@ Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de ori
 ## Entrega 7 — IA fundamentada
 
 - [ ] B34 — Preparar base revisada e recuperação textual PostgreSQL.
-- [ ] B35 — Integrar provedor por interface com limites de tempo, contexto e custo.
-- [ ] B36 — Validar referências, falta de evidência e limites educativos.
+- [x] B35 — Integrar provedor por interface com limites de tempo, contexto e custo.
+- [x] B36 — Validar referências, falta de evidência e limites educativos.
 - [ ] B37 — Aprovar conjunto de avaliação e revisão de conteúdo antes de liberar.
+
+B34 parcial: serviço/CLI editorial, auditoria, versionamento e recuperação textual implementados e testados; preparação e revisão da base real ainda pendentes. B35/B36 concluídos no escopo técnico experimental, com seleção de trechos literais e transporte Gemini simulado em testes. B37 exige avaliação real do modelo e aprovação editorial; Gemini permanece bloqueado em produção.
 
 ## Entrega 8 — Operação
 
@@ -143,3 +145,19 @@ Validação da continuação: typecheck/build aprovados; 4 testes HTTP e 3 teste
 - Testes reproduzíveis em `../medic-ai-frontend/tests/browser.mjs` e `browser-fixtures.mjs`; requisitos e comandos no README do frontend. Revisão de código, autorização e uso de recursos: mutações continuam protegidas pela API, UUID de retry estável, trava imediata de ações no frontend, cancelamento de busca e ausência de importação/localStorage novos.
 - B34–B37 continuam pendentes: base editorial revisada, recuperação textual, provedor de IA e avaliações. Não houve publicação, chamada a IA ou alteração de dependências nesta entrega.
 - Validação final também executada diretamente no frontend atualizado: 8 testes e build aprovados; diff sem erros nos dois repositórios. API, Vite e PostgreSQL temporários encerrados após os testes.
+
+
+### Continuação em 04/12/2026 — entrega 7 experimental (Gemini)
+
+- Provedor definido com o usuário: Gemini. Adaptador REST sem novas dependências, com modelo explícito, chave somente no servidor, preflight countTokens, JSON Schema, um candidato, thinkingBudget zero e nenhum retry interno. A escolha do modelo real/compatibilidade e o teste autenticado ainda não foram realizados.
+- B34 técnica: serviço e CLI internos para rascunhos/revisão/publicação/arquivo, hash do conteúdo aprovado, responsável/justificativa/versão/URL em EditorialReview e versões crescentes por recurso com bloqueio transacional. Versões revisadas/citadas são imutáveis por trigger; publicar versão nova arquiva a anterior, sem renumerar referências.
+- Busca textual PostgreSQL em português, índice GIN por expressão, filtros de publicação/revisão no recurso e na entrada, ranking estável e contexto JSON limitado. Entradas inteiras de até 6.000 caracteres; até cinco candidatas; consulta sem evidência não chama Gemini. A estrutura do índice foi conferida; não houve medição de carga e o planner pode preferir outros planos em tabelas pequenas.
+- B35: timeout total/AbortSignal, limites de entrada/saída/contexto, resposta limitada a 64 KiB e quota diária global de tentativas em PostgreSQL, atômica entre instâncias. Falhas consomem a reserva; replay concluído, recusas locais e base vazia não fazem novas chamadas. Os controles limitam volume/tokens, não um valor monetário exato.
+- B36: seleção extrativa de passagens literais por IDs recuperados, rejeição de citações/textos inventados, recusas padronizadas e filtro conservador de pedidos individuais/instruções injetadas. Finalização bloqueia recursos e entradas para serializar alterações editoriais com a gravação das citações. Sem afirmação de validação clínica ou semântica automática.
+- Novo GET /api/v1/capabilities informa somente demonstration/grounded-experimental. Frontend consulta o modo antes da sessão, identifica Gemini e informa o envio de pergunta/evidências ao Google. Chave/modelo/limites internos não são expostos.
+- Conjunto de avaliação em evals/educational-cases.json preparado como DRAFT_REQUIRES_HUMAN_REVIEW, sem aprovação preenchida. B34 (base real) e B37 (avaliação/aprovação) continuam abertos; o seed permanece em DRAFT, sem conteúdo clínico publicado.
+- Schema válido, typecheck/build aprovados; **12 testes HTTP/unitários e 19 testes de integração** aprovados. Integração testa hash/revisão, versões concorrentes, imutabilidade, rascunhos/arquivos, stopwords, limite de contexto, quota concorrente, referências, replay e arquivamento durante geração. Transporte Gemini usa chave falsa/fetch simulado.
+- Migration nova aplicada em banco PostgreSQL 18 vazio e em outro banco com as quatro migrations anteriores; registro legado sintético preservado. Seed repetido; Prisma migrate diff sem diferenças de schema. CLI editorial executada em inspeção de registro sintético, sem publicação.
+- Frontend: **9 testes de serviço e build** aprovados. Chromium headless com API real: regressão demonstrativa (sessão, envio, resposta perdida/replay, reload, 401, biblioteca e exclusões) e modo Gemini/base vazia (identificação, transparência, insuficiência/escopo e exclusão). Quota permaneceu vazia nesse cenário, sem chamada externa. Fixtures mobile exercitaram fontes, paginação, retry e identificação experimental.
+- Nenhuma chamada ao Google, avaliação do modelo real, medição real de custo/qualidade/latência, revisão visual manual ou aprovação clínica nesta continuação. Instruções de uso e limites em docs/GROUNDING.md e docs/EDITORIAL.md. Integração revisada não é tratada como liberação de produção.
+- API, Vite e PostgreSQL temporários encerrados após validação. Alterações permanecem locais nos dois repositórios, sem commit/push nesta continuação.

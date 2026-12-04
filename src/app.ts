@@ -1,3 +1,6 @@
+import { createGroundedProvider } from './modules/chat/grounded.js';
+import { createGeminiModel } from './modules/chat/gemini.js';
+import { retrieveEvidence, reserveDailyGeneration } from './modules/knowledge/retrieval.js';
 import { deterministicProvider, type AnswerProvider } from './modules/chat/provider.js';
 import { randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
@@ -41,6 +44,11 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
     code: 'NOT_FOUND', message: 'Rota não encontrada.', requestId: request.id,
   } }));
   app.get('/api/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+  app.get('/api/v1/capabilities', { schema: { response: { 200: {
+    type: 'object', additionalProperties: false, required: ['chatMode'], properties: {
+      chatMode: { type: 'string', enum: ['demonstration', 'grounded-experimental'] },
+    },
+  } } } }, async () => ({ chatMode: config.ai.provider === 'gemini' ? 'grounded-experimental' : 'demonstration' }));
   app.get('/api/v1/health/live', { schema: { response: { 200: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ok'] } } } } } }, async () => ({ status: 'ok' }));
   app.get('/api/v1/health/ready', { schema: { response: {
     200: { type: 'object', required: ['status', 'database'], properties: { status: { type: 'string', enum: ['ok'] }, database: { type: 'string', enum: ['up'] } } },
@@ -54,7 +62,14 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
     }
   });
   if (dependencies.database) {
-    registerHistory(app, config, dependencies.database, dependencies.answerProvider ?? deterministicProvider);
+    const db = dependencies.database;
+    const ai = config.ai;
+    const provider = dependencies.answerProvider ?? (ai.provider === 'gemini' ? createGroundedProvider({
+      retrieve: (question, signal) => retrieveEvidence(db, question, signal, ai.maxContextChars),
+      reserve: signal => reserveDailyGeneration(db, ai.dailyGenerations, signal),
+      model: createGeminiModel(ai),
+    }) : deterministicProvider);
+    registerHistory(app, config, db, provider);
     registerLibrary(app, dependencies.database);
   }
   app.addHook('onClose', dependencies.closeDatabase);

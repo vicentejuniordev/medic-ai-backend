@@ -46,3 +46,17 @@ test('limita requisições por endereço', async t => {
   assert.equal(limited.statusCode, 429);
   assert.equal(limited.json().error.code, 'RATE_LIMITED');
 });
+
+
+test('capacidades publicam somente modo do chat, inclusive na configuração experimental', async t => {
+  for (const experimental of [false, true]) {
+    const selected = experimental ? loadConfig({ DATABASE_URL: config.databaseUrl, CHAT_PROVIDER: 'gemini', GEMINI_API_KEY: 'secret-test-key', GEMINI_MODEL: 'gemini-test', NODE_ENV: 'test' }) : config;
+    const app = await buildApp(selected, { checkDatabase: async () => {}, closeDatabase: async () => {} });
+    t.after(() => app.close());
+    const result = await app.inject('/api/v1/capabilities');
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(result.json(), { chatMode: experimental ? 'grounded-experimental' : 'demonstration' });
+    assert.ok(!result.body.includes('secret-test-key'));
+    assert.ok(!result.body.includes('gemini-test'));
+  }
+});

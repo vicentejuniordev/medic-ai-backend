@@ -87,6 +87,7 @@ model Resource {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   entries KnowledgeEntry[]
+  reviews EditorialReview[]
 
   @@index([status, topicId, createdAt, id])
   @@index([status, createdAt, id])
@@ -102,7 +103,9 @@ model KnowledgeEntry {
   reviewedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   citations MessageCitation[]
+  reviews EditorialReview[]
 
+  @@unique([resourceId, version])
   @@index([resourceId, status])
 }
 
@@ -117,4 +120,29 @@ model MessageCitation {
 
   @@unique([messageId, knowledgeEntryId])
   @@index([knowledgeEntryId])
+}
+
+
+// Internal editorial audit, never exposed by public HTTP routes.
+model EditorialReview {
+  id String @id @default(uuid()) @db.Uuid
+  resourceId String? @db.Uuid
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  knowledgeEntryId String? @db.Uuid
+  knowledgeEntry KnowledgeEntry? @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+  reviewer String @db.VarChar(120)
+  rationale String @db.VarChar(2000)
+  sourceVersion String @db.VarChar(200)
+  sourceUrl String @db.VarChar(2048)
+  contentHash String @db.VarChar(64)
+  reviewedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([resourceId])
+  @@index([knowledgeEntryId])
+}
+
+// Shared across processes; attempts are reserved before any external request.
+model AiDailyUsage {
+  day DateTime @id @db.Date
+  attempts Int @default(0)
 }

@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, proteção CSRF, histórico, biblioteca pública, OpenAPI e chat determinístico. O projeto vizinho `../medic-ai-frontend` está conectado à API, com paginação, repetição de envios, múltiplas fontes e exclusão remota. O provedor continua demonstrativo, sem IA; a preparação da base revisada e a recuperação textual começam em B34.
+Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, proteção CSRF, histórico, biblioteca pública, OpenAPI e chat determinístico. O projeto vizinho `../medic-ai-frontend` está conectado à API, com paginação, repetição de envios, múltiplas fontes e exclusão remota. O provedor continua demonstrativo, sem IA; a entrega 7 adiciona controles editoriais, recuperação PostgreSQL e adaptador Gemini experimental. A base real e a liberação ainda dependem de revisão humana (B34/B37).
 
 ## Executar localmente
 
@@ -36,6 +36,7 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 
 | Comando | Uso |
 | --- | --- |
+| `npm run knowledge:manage -- arquivo.json` | Operação editorial interna, com decisão humana registrada |
 | `npm run sessions:purge` | Expurgar sessões expiradas após build (produção) |
 | `npm run sessions:purge:dev` | Expurgar sessões em desenvolvimento |
 | `npm run dev` | Desenvolvimento com recarga |
@@ -70,7 +71,7 @@ Prisma CLI, Client e adapter usam a mesma versão fixa. O override de `effect` e
 
 ## Limites desta entrega
 
-Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário nem provedor de IA. A API permite criar conversas, enviar mensagens e consultar histórico; o provedor retorna demonstração de escopo, sem conteúdo clínico ou IA. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
+Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário. O provedor padrão é demonstrativo; Gemini é experimental e bloqueado em produção até concluir a avaliação. A API permite criar conversas, enviar mensagens e consultar histórico; o provedor retorna demonstração de escopo, sem conteúdo clínico ou IA. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
 
 ## Sessões e histórico
 
@@ -133,3 +134,14 @@ Abra `http://localhost:5173`. O proxy Vite encaminha `/api` para `http://localho
 O frontend cria/retoma sessão antes de carregar conversas, limpa o estado inacessível ao receber 401 e permite repetir envios com mesmo texto/clientMessageId após falhas transitórias. Ao recarregar, mensagens pending/failed podem ser retomadas pelo histórico remoto. Tentativas que não chegaram ao servidor não são recuperadas após recarregar. O legado em localStorage não é importado nem apagado; um importador futuro deverá exigir opt-in.
 
 Os comandos e requisitos da suíte de navegador estão no README do frontend. O registro em TASKS.md distingue os testes com API real das fixtures de interface para múltiplas fontes/paginação. Não houve revisão visual manual nesta entrega.
+
+
+## Entrega 7 — Gemini experimental e base de conhecimento
+
+Aplique `npm run db:deploy` antes de usar a nova etapa. O serviço editorial interno e a CLI registram revisão vinculada ao hash, controlam publicação/arquivamento e criam versões imutáveis. O PostgreSQL recupera somente entradas publicadas/revisadas, com índice textual português e contexto limitado. O seed permanece sem conteúdo aprovado.
+
+O adaptador Gemini usa REST com contagem prévia de tokens, um candidato, raciocínio desativado, saída estruturada e quota diária compartilhada no banco. O modelo seleciona trechos literais que o backend verifica antes de persistir fontes. Falta de evidência retorna texto explícito sem chamar o provedor. Os contratos de mensagens permanecem compatíveis com o frontend.
+
+`GET /api/v1/capabilities` publica apenas o modo do chat; o frontend o identifica e informa o envio de dados ao Gemini. Não são expostos chave, modelo ou limites internos. O padrão continua `CHAT_PROVIDER=deterministic`; a configuração Gemini exige chave/modelo explícitos e é permitida apenas em desenvolvimento/teste enquanto B37 estiver pendente.
+
+Configuração e limites: [docs/GROUNDING.md](docs/GROUNDING.md). Fluxo editorial e CLI: [docs/EDITORIAL.md](docs/EDITORIAL.md). O conjunto de avaliação em `evals/educational-cases.json` é rascunho, com aprovação vazia. Integração técnica testada não equivale a avaliação clínica ou liberação de produção.

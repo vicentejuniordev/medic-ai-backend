@@ -74,13 +74,22 @@ async function complete(db: PrismaClient, conversationId: string, sessionId: str
   return db.$transaction(async tx => {
     const conversation = await lockConversation(tx, conversationId, sessionId);
     if (conversation.generationToken !== reservation.token || !conversation.leaseActive) throw new HttpError(409, 'ATTEMPT_REPLACED', 'A tentativa expirou ou foi substituída. Repita o envio.');
-    const entries = checked.ids.length ? await tx.knowledgeEntry.findMany({
-      where: { id: { in: checked.ids }, status: 'PUBLISHED', reviewedAt: { not: null }, resource: { status: 'PUBLISHED', reviewedAt: { not: null } } },
-      select: { id: true, resource: { select: { title: true, url: true } } },
-    }) : [];
+    if (checked.ids.length) {
+      // Match the editorial lock order (resource, then entry) and serialize archival
+      // with citation persistence, without holding locks during model generation.
+      await tx.$queryRaw`SELECT r."id" FROM "Resource" r
+        WHERE EXISTS (SELECT 1 FROM "KnowledgeEntry" e WHERE e."resourceId" = r."id" AND e."id" = ANY(${checked.ids}::uuid[]))
+        ORDER BY r."id" FOR SHARE OF r`;
+    }
+    const entries = checked.ids.length ? await tx.$queryRaw<{ id: string; title: string; url: string }[]>`
+      SELECT e."id", r."title", r."url" FROM "KnowledgeEntry" e
+      JOIN "Resource" r ON r."id" = e."resourceId"
+      WHERE e."id" = ANY(${checked.ids}::uuid[]) AND e."status" = 'PUBLISHED' AND e."reviewedAt" IS NOT NULL
+        AND r."status" = 'PUBLISHED' AND r."reviewedAt" IS NOT NULL
+      ORDER BY e."id" FOR SHARE OF e` : [];
     if (entries.length !== checked.ids.length) throw unavailable();
     const assistantMessage = await tx.message.update({ where: { id: reservation.pair.assistantMessage.id },
-      data: { content: checked.content, status: 'COMPLETED', citations: { create: entries.map(entry => ({ knowledgeEntryId: entry.id, title: entry.resource.title, url: entry.resource.url })) } },
+      data: { content: checked.content, status: 'COMPLETED', citations: { create: entries.map(entry => ({ knowledgeEntryId: entry.id, title: entry.title, url: entry.url })) } },
       select: messageSelect,
     });
     await tx.conversation.update({ where: { id: conversationId }, data: { generationToken: null, generationExpiresAt: null } });

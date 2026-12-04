@@ -1,4 +1,4 @@
-# Chat determinístico — entrega 5
+# Chat — demonstração e Gemini experimental
 
 ## Contrato HTTP
 
@@ -64,3 +64,10 @@ Após recarregar, abrir uma conversa permite verificar/repetir respostas pending
 401 limpa o estado remoto inacessível e cria nova sessão sem reenviar a pergunta anterior. Falha ao criar conversa mantém o texto no composer. Exclusões exigem confirmação e atualizam a interface só após sucesso. A biblioteca e os temas usam a API; materiais do seed continuam ocultos.
 
 Validação realizada: build, 8 testes do serviço e testes em Chromium headless com API compilada e PostgreSQL 18 isolado. O teste de perda de resposta executa a solicitação real no servidor antes de interromper a entrega ao navegador, depois comprova replay com ID/corpo idênticos e ausência de duplicatas após reload. Sessão/cookie, recuperação de 401, biblioteca vazia/busca e exclusões também foram testados com API real. Paginação, múltiplas fontes, 429/Retry-After e retomada pending/failed foram exercitados com fixtures sintéticas de interface em viewport mobile. Não houve revisão visual manual nem aprovação editorial de conteúdo.
+
+
+## Gemini experimental — entrega 7
+
+O contrato do par/histórico e os códigos de retry permanecem iguais. Quando CHAT_PROVIDER=gemini em desenvolvimento/teste, o provedor recupera evidências PostgreSQL e solicita seleção de trechos literais ao Gemini. Não são aceitos IDs fora da recuperação nem citações inventadas. Falta de evidência/pedido fora de escopo retorna texto fixo com fontes vazias, sem consumir quota local nem chamar Gemini. Falhas de formato, limites, bloqueios e timeout retornam CHAT_UNAVAILABLE sem salvar resposta incompleta; repetir preserva clientMessageId.
+
+O frontend consulta GET /api/v1/capabilities antes da sessão para distinguir demonstration de grounded-experimental e informar sobre o provedor. Detalhes de tokens, quotas, privacidade e avaliação: [GROUNDING.md](GROUNDING.md). A liberação de produção continua bloqueada até B37; as fontes reais do seed permanecem em rascunho.
