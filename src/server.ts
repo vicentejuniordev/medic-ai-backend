@@ -6,6 +6,7 @@ import { buildApp } from './app.js';
 const config = loadConfig();
 const database = createDatabase(config.databaseUrl);
 const app = await buildApp(config, {
+  database,
   checkDatabase: async () => { await database.$queryRaw`SELECT 1`; },
   closeDatabase: async () => { await database.$disconnect(); },
 });

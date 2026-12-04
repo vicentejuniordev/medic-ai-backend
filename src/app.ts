@@ -3,9 +3,12 @@ import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { HttpError } from './lib/http-error.js';
+import { registerHistory } from './modules/history/routes.js';
+import type { PrismaClient } from './generated/prisma/client.js';
 import type { Config } from './config/env.js';
 
-type Dependencies = { checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
+type Dependencies = { database?: PrismaClient; checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
 
 export async function buildApp(config: Config, dependencies: Dependencies) {
   const app = Fastify({
@@ -26,8 +29,8 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
   app.setErrorHandler((error, request, reply) => {
     const candidate = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined;
     const status = typeof candidate === 'number' && candidate >= 400 && candidate <= 599 ? candidate : 500;
-    const code = status === 429 ? 'RATE_LIMITED' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status >= 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST';
-    reply.status(status).send({ error: { code, message: status >= 500 ? 'Erro interno do servidor.' : 'Requisição inválida ou limite excedido.', requestId: request.id } });
+    const code = error instanceof HttpError ? error.code : status === 429 ? 'RATE_LIMITED' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status >= 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST';
+    reply.status(status).send({ error: { code, message: error instanceof HttpError ? error.message : status >= 500 ? 'Erro interno do servidor.' : 'Requisição inválida ou limite excedido.', requestId: request.id } });
   });
   app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: {
     code: 'NOT_FOUND', message: 'Rota não encontrada.', requestId: request.id,
@@ -41,6 +44,7 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
       return reply.status(503).send({ status: 'unavailable', database: 'down' });
     }
   });
+  if (dependencies.database) registerHistory(app, config, dependencies.database);
   app.addHook('onClose', dependencies.closeDatabase);
   return app;
 }

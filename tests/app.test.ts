@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 
 const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'postgresql://test:test@localhost:5432/test' });
 test('configuração rejeita porta, protocolo e origem inválidos', () => {
-  for (const override of [{ PORT: '0' }, { DATABASE_URL: 'https://example.com' }, { FRONTEND_ORIGIN: '*' }, { LOG_LEVEL: 'invalid' }]) {
+  for (const override of [{ PORT: '0' }, { DATABASE_URL: 'https://example.com' }, { FRONTEND_ORIGIN: '*' }, { LOG_LEVEL: 'invalid' }, { SESSION_TTL_DAYS: '0' }, { SESSION_TTL_DAYS: '31' }, { SESSION_TTL_DAYS: '1.5' }, { NODE_ENV: 'production', FRONTEND_ORIGIN: 'http://medic.example' }]) {
     assert.throws(() => loadConfig({ DATABASE_URL: config.databaseUrl, ...override }));
   }
   assert.throws(() => loadConfig({}));

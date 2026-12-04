@@ -13,7 +13,9 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "sessions:purge": "node dist/modules/history/purge.js",
+    "sessions:purge:dev": "tsx src/modules/history/purge.ts"
   },
   "repository": {
     "type": "git",

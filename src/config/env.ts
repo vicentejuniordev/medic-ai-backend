@@ -1,5 +1,6 @@
 export type Config = {
   nodeEnv: 'development' | 'test' | 'production';
+  sessionTtlDays: number;
   host: string;
   port: number;
   databaseUrl: string;
@@ -18,8 +19,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const frontendOrigin = env.FRONTEND_ORIGIN ?? 'http://localhost:5173';
   const origin = new URL(frontendOrigin);
   if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== frontendOrigin) throw new Error('FRONTEND_ORIGIN deve ser uma origem HTTP válida');
+  if (nodeEnv === 'production' && origin.protocol !== 'https:') throw new Error('FRONTEND_ORIGIN deve usar HTTPS em produção');
+  const sessionTtlDays = Number(env.SESSION_TTL_DAYS ?? 30);
+  if (!Number.isInteger(sessionTtlDays) || sessionTtlDays < 1 || sessionTtlDays > 30) throw new Error('SESSION_TTL_DAYS deve estar entre 1 e 30');
   const logLevel = env.LOG_LEVEL ?? 'info';
   if (!['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'].includes(logLevel)) throw new Error('LOG_LEVEL inválido');
-  return { nodeEnv: nodeEnv as Config['nodeEnv'], host: env.HOST ?? '127.0.0.1', port,
+  return { sessionTtlDays, nodeEnv: nodeEnv as Config['nodeEnv'], host: env.HOST ?? '127.0.0.1', port,
     databaseUrl: env.DATABASE_URL, frontendOrigin, logLevel: logLevel as Config['logLevel'] };
 }
