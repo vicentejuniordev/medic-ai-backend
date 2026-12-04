@@ -39,14 +39,14 @@ Aceite: preparar banco vazio com migrations; executar seed duas vezes sem duplic
 
 Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de origem indevida não alteram dados.
 
-## Entrega 4 — Biblioteca (próxima)
+## Entrega 4 — Biblioteca
 
-- [ ] B21 — Implementar GET /topics e GET /resources com busca e paginação.
-- [ ] B22 — Expor somente materiais publicados, com schemas de resposta.
-- [ ] B23 — Definir fluxo interno de revisão, publicação, versionamento e arquivamento.
-- [ ] B24 — Documentar contratos OpenAPI e testar filtros/cursor/rascunhos.
+- [x] B21 — Implementar GET /topics e GET /resources com busca e paginação.
+- [x] B22 — Expor somente materiais publicados, com schemas de resposta.
+- [x] B23 — Definir fluxo interno de revisão, publicação, versionamento e arquivamento.
+- [x] B24 — Documentar contratos OpenAPI e testar filtros/cursor/rascunhos.
 
-## Entrega 5 — Chat determinístico
+## Entrega 5 — Chat determinístico (próxima)
 
 - [ ] B25 — Criar interface do provedor e conteúdo determinístico revisado.
 - [ ] B26 — Enviar pergunta com clientMessageId e persistência transacional.
@@ -100,3 +100,15 @@ Veja README para comandos reproduzíveis. A CI foi configurada; sua execução r
 - Frontend revisado e seus testes/build verificados em cópia temporária. Integração HTTP ainda pendente de B21–B29 e B30–B33.
 
 Validação da continuação: typecheck/build aprovados; 4 testes HTTP e 3 testes de integração aprovados; comando compilado de expurgo executado com sucesso. Frontend: testes do serviço e build aprovados; não houve teste de ponta a ponta no navegador.
+
+### Continuação em 04/12/2026 — B21–B24
+
+- GET /topics compatível com IDs/campos do frontend; GET /resources com busca literal, tema e paginação de 20–50 itens.
+- Visibilidade exige recurso publicado e revisado; rascunhos, arquivos e entradas de conhecimento não são expostos. Seed permanece com três rascunhos.
+- Índices para paginação por createdAt/ID, com e sem tema; cursores vinculados aos filtros. Busca por substring ainda requer medição antes de otimizações textuais.
+- Comparação Unicode fixada nas colunas pesquisadas para reconhecer maiúsculas acentuadas mesmo em bancos com localidade C; requisito PostgreSQL 18/UTF8.
+- OpenAPI 3.0.3 disponível em /api/v1/openapi.json, gerado dos schemas e validado com Swagger Parser em testes.
+- Fluxo editorial definido em docs/EDITORIAL.md. B23 não implementa API administrativa nem serviço de versionamento; os controles de escrita serão necessários em B34.
+- Validação: schema válido, typecheck/build aprovados, 4 testes HTTP e 4 de integração aprovados. Migrations verificadas em banco existente e banco vazio, seed repetido e comparação Prisma sem diferenças.
+- Frontend revisado: mapeamentos description → text, topic.title → category, paginação e estado vazio registrados. Seus 5 testes e build passaram em cópia temporária; integração no navegador permanece em B30–B33.
+- Instalação das dependências auditada sem vulnerabilidades. O PostgreSQL temporário foi encerrado após a validação. Nenhum conteúdo editorial foi publicado nesta etapa.

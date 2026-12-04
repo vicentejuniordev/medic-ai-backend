@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Entregas 1–3: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca HTTP e envio de mensagens ainda serão implementados. O frontend permanece com simulação e histórico local até B30–B33.
+Entregas 1–4: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca pública e OpenAPI disponíveis; envio de mensagens ainda será implementado. O frontend permanece com simulação e histórico local até B30–B33.
 
 ## Executar localmente
 
@@ -92,3 +92,17 @@ No frontend, use `fetch(url, { credentials: 'include' })` e `Content-Type: appli
 Desenvolvimento: use `http://localhost:5173` no frontend e `http://localhost:3333` na API (mesmo hostname). Produção: HTTPS, frontend e API no mesmo site, preferencialmente por proxy em um domínio. Sites distintos não são suportados por esta configuração. O cookie de produção usa o prefixo `__Host-`, Secure, HttpOnly e SameSite=Lax.
 
 `SESSION_TTL_DAYS` aceita 1–30, padrão 30; a expiração é fixa e não altera sessões já existentes ao mudar a variável. Acesso a sessões expiradas é bloqueado imediatamente. Após build, agende `npm run sessions:purge` em um único scheduler (por exemplo, a cada hora); o comando remove sessões expiradas e seu histórico em lotes. A implantação ainda precisa definir esse agendamento e a retenção dos backups.
+
+## Temas, biblioteca e OpenAPI
+
+- `GET /api/v1/topics`: `{ items, nextCursor: null }`, temas em ordem editorial. Campos compatíveis com os cards do frontend: `id`, `title`, `description`, `question`, `icon`, `color`.
+- `GET /api/v1/resources?q=&topicId=&cursor=&limit=20`: biblioteca pública paginada, limite máximo 50. Retorna `{ items, nextCursor }`; cada recurso inclui `id`, `topicId`, `title`, `description`, `url` e `topic: { id, title }`.
+- `GET /api/v1/openapi.json`: contrato OpenAPI 3.0.3 gerado dos schemas das rotas, incluindo histórico, sessão, cookies, origem exigida e erros. Não exige sessão. Não há interface Swagger UI nesta entrega.
+
+A busca ignora espaços nas extremidades e diferenças entre maiúsculas/minúsculas, incluindo letras acentuadas em português; acentos continuam significativos (`vacinação` difere de `vacinacao`). Consulta título, descrição e nome do tema. `%`, `_` e barra invertida são texto literal. Tema desconhecido e busca sem correspondência retornam lista vazia. Filtro editorial não é aceito como controle de visibilidade: apenas recursos publicados **e** com `reviewedAt` preenchido são retornados.
+
+Recursos usam ordem crescente por data de criação e ID, com índices para os casos com e sem tema. O cursor permanece válido se o último item for removido/arquivado, mas exige os mesmos filtros de busca/tema; ao mudar filtros, reinicie a paginação. A lista reflete o estado atual das publicações. A busca por substring pode examinar os materiais publicados; considerar índice textual somente quando volume e medições justificarem.
+
+Execute `npm run db:deploy` para aplicar os índices e a comparação Unicode. A stack exige PostgreSQL 18 com encoding UTF8. A migration configura `pg_unicode_fast` em Resource.title/description e Topic.title para evitar diferenças causadas pela localidade do servidor. Essa configuração fica no SQL das migrations, pois o schema Prisma não representa collations. Em bases grandes, revisar a janela de alteração de colunas e criação de índices antes de aplicar.
+
+O seed mantém a biblioteca vazia até a revisão dos materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). No frontend atual, adaptar `description` para `text`, `topic.title` para `category` e usar `id` como chave do card; apresentar estado vazio e paginar resultados. A conexão efetiva será feita em B30–B33.

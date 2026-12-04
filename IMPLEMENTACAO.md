@@ -19,7 +19,7 @@ O frontend atual tem quatro temas, três links, respostas simuladas, limite de p
 7. Recuperação de conteúdo e provedor de IA.
 8. Preparação para publicação e operação.
 
-As etapas 1 e 2 formam a primeira entrega. A etapa 3 foi implementada nesta continuação. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
+As etapas 1 e 2 formam a primeira entrega. As etapas 3 e 4 foram implementadas nas continuações, com o fluxo editorial definido e controles administrativos de escrita ainda pendentes. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
 
 ## 3. Arquitetura
 
@@ -64,11 +64,12 @@ Entradas publicadas serão imutáveis: alteração editorial cria nova entrada/v
 
 | Método | Caminho relativo a /api/v1 | Estado nesta entrega |
 | --- | --- | --- |
+| GET | /openapi.json | Implementado |
 | GET | /health/live | Implementado |
 | GET | /health/ready | Implementado |
 | POST | /sessions | Implementado |
-| GET | /topics | Planejado |
-| GET | /resources?q=&topicId=&cursor=&limit= | Planejado |
+| GET | /topics | Implementado |
+| GET | /resources?q=&topicId=&cursor=&limit= | Implementado |
 | POST | /conversations | Implementado |
 | GET | /conversations?cursor=&limit= | Implementado |
 | GET | /conversations/:id/messages?cursor=&limit= | Implementado |
@@ -86,7 +87,7 @@ Criar conversa: `{ "title": "opcional" }`; sem título, usar título provisório
 
 Retorno proposto: `{ userMessage, assistantMessage }`. Mensagem contém `id`, `role` em minúsculas, `content`, `status`, `createdAt` e `sources: [{ title, url }]`. O serviço converte os enums do banco para o contrato público. A mensagem do usuário tem limite de 2.000 caracteres após trim; resposta tem limite próprio no provedor.
 
-Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 403 para origem não autorizada, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Documentar schemas de resposta e gerar OpenAPI antes da integração.
+Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 403 para origem não autorizada, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Schemas de resposta e OpenAPI dinâmico estão disponíveis em /api/v1/openapi.json. O contrato inclui cookie de sessão, Origin obrigatório em mutações e schemas de erro; o envio de mensagens continua planejado.
 
 ## 6. Sessões, privacidade e autorização
 
@@ -134,3 +135,17 @@ CI executa npm ci, schema validation, typecheck, build, testes HTTP, migrations,
 B15–B20 implementados. Nenhuma migration adicional foi necessária. Respostas possuem schemas de serialização que omitem tokenHash e sessionId. A criação de sessão tem limite de 10 chamadas/minuto por IP; demais rotas mantêm 60/minuto por processo. O expurgo usa o índice de expiração existente.
 
 Frontend revisado em src/features/chat/service.ts, useChat.ts e App.tsx: ainda usa respostas simuladas e localStorage. A integração HTTP completa permanece em B30–B33, após biblioteca e envio de mensagens. O contrato exige credentials: include, criação/retomada da sessão antes do histórico, paginação e tratamento de 401. sources é uma lista de título/URL; adaptar o campo source único do frontend. Nenhuma importação automática ou alteração no frontend foi feita nesta etapa.
+
+## 12. Biblioteca e contratos — B21–B24
+
+GET /topics preserva IDs, ícones e cores do frontend e devolve `{ items, nextCursor: null }` em ordem de sortOrder + ID. GET /resources é público e exige PUBLISHED + reviewedAt não nulo; mantém rascunhos, arquivos e conteúdo de KnowledgeEntry ocultos. Retorna metadados do recurso e `topic: { id, title }`.
+
+A busca literal em título/descrição/tema ignora maiúsculas e minúsculas, mantendo acentos significativos. SQL LIKE tem seus caracteres especiais escapados. A migration de collation fixa a comparação Unicode nas colunas pesquisadas, inclusive em bancos com localidade C. Referência técnica: [PostgreSQL 18: collations](https://www.postgresql.org/docs/18/collation.html). PostgreSQL 18 e UTF8 são requisitos; o SQL deve ser preservado em futuras migrations, pois Prisma não modela collations.
+
+Paginação ascendente por createdAt + ID; índices atendem listagem geral e por tema. Cursor inclui hash dos filtros normalizados, sendo rejeitado ao mudar q/topicId. O helper de paginação de histórico foi movido para src/lib/pagination.ts para reuso. Busca por substring não usa índice textual; começar simples e medir antes de introduzir FTS/trigramas. Nenhuma medição de carga foi realizada nesta entrega.
+
+O plugin oficial @fastify/swagger gera OpenAPI 3.0.3 a partir dos schemas registrados. /api/v1/openapi.json não lista a si próprio, não exige sessão e documenta rotas implementadas, respostas e requisitos de cookies/origem. O contrato reflete o ambiente (nome do cookie e origem permitida); nenhuma chave ou URL de banco é exposta.
+
+B23 define o processo em docs/EDITORIAL.md; não cria API administrativa, não implementa serviço de versionamento e não aprova conteúdo. Esses controles de escrita serão necessários na preparação da base B34. Os três recursos iniciais continuam em DRAFT e a biblioteca pós-seed está vazia por decisão editorial.
+
+Frontend revisado em src/data/topics.ts e App.tsx: temas são diretamente compatíveis. Cards da biblioteca precisam mapear description → text e topic.title → category, usar id como chave e apresentar busca/paginação remota e estado vazio. A integração no navegador permanece em B30–B33, após o envio de mensagens B25–B29.
