@@ -24,6 +24,10 @@ export async function registerOpenApi(app: FastifyInstance, config: Config) {
         500: { ...errorSchema, description: 'Falha interna sem detalhes sensíveis.' },
         ...(typeof schema.response === 'object' && schema.response !== null ? schema.response : {}),
         ...(schema.querystring || schema.params || schema.body ? { 400: { ...errorSchema, description: 'Entrada ou cursor inválido.' } } : {}),
+        ...(url.endsWith('/:id/messages') && mutation ? {
+          409: { ...errorSchema, description: 'Mensagem em andamento, conversa ocupada, identificador reutilizado com outro texto ou tentativa substituída.' },
+          503: { ...errorSchema, description: 'Geração indisponível; repetir com o mesmo identificador e texto.' },
+        } : {}),
         ...(protectedRoute ? { 401: { ...errorSchema, description: 'Sessão inválida ou expirada.' } } : {}),
         ...(url.includes('/:id') ? { 404: { ...errorSchema, description: 'Conversa inexistente ou de outra sessão.' } } : {}),
         ...(mutation ? { 403: { ...errorSchema, description: 'Origem não autorizada.' } } : {}),

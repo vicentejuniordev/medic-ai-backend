@@ -1,3 +1,4 @@
+import { deterministicProvider, type AnswerProvider } from './modules/chat/provider.js';
 import { randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
@@ -10,7 +11,7 @@ import { registerHistory } from './modules/history/routes.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import type { Config } from './config/env.js';
 
-type Dependencies = { database?: PrismaClient; checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
+type Dependencies = { answerProvider?: AnswerProvider; database?: PrismaClient; checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
 
 export async function buildApp(config: Config, dependencies: Dependencies) {
   const app = Fastify({
@@ -33,6 +34,7 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
     const candidate = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined;
     const status = typeof candidate === 'number' && candidate >= 400 && candidate <= 599 ? candidate : 500;
     const code = error instanceof HttpError ? error.code : status === 429 ? 'RATE_LIMITED' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status >= 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST';
+    if (error instanceof HttpError && ['MESSAGE_IN_PROGRESS', 'CONVERSATION_BUSY'].includes(error.code)) reply.header('Retry-After', '1');
     reply.status(status).send({ error: { code, message: error instanceof HttpError ? error.message : status >= 500 ? 'Erro interno do servidor.' : 'Requisição inválida ou limite excedido.', requestId: request.id } });
   });
   app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: {
@@ -52,7 +54,7 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
     }
   });
   if (dependencies.database) {
-    registerHistory(app, config, dependencies.database);
+    registerHistory(app, config, dependencies.database, dependencies.answerProvider ?? deterministicProvider);
     registerLibrary(app, dependencies.database);
   }
   app.addHook('onClose', dependencies.closeDatabase);

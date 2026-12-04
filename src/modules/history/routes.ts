@@ -1,3 +1,6 @@
+import { registerChat } from '../chat/routes.js';
+import { messageSelect, messageSchema, publicMessage } from '../chat/messages.js';
+import type { AnswerProvider } from '../chat/provider.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../../config/env.js';
@@ -13,14 +16,10 @@ const conversationSelect = { id: true, title: true, createdAt: true, updatedAt: 
 const idParams = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string', format: 'uuid' } } } as const;
 const conversationSchema = { type: 'object', required: ['id', 'title', 'createdAt', 'updatedAt'], additionalProperties: false,
   properties: { id: { type: 'string', format: 'uuid' }, title: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' }, updatedAt: { type: 'string', format: 'date-time' } } } as const;
-const messageSchema = { type: 'object', required: ['id', 'role', 'content', 'status', 'createdAt', 'sources'], additionalProperties: false,
-  properties: { id: { type: 'string' }, role: { type: 'string', enum: ['user', 'assistant'] }, content: { type: 'string' },
-    status: { type: 'string', enum: ['pending', 'completed', 'failed'] }, createdAt: { type: 'string', format: 'date-time' },
-    sources: { type: 'array', items: { type: 'object', required: ['title', 'url'], properties: { title: { type: 'string' }, url: { type: 'string' } } } } } } as const;
 const pageSchema = (items: object) => ({ type: 'object', required: ['items', 'nextCursor'], additionalProperties: false,
   properties: { items: { type: 'array', items }, nextCursor: { anyOf: [{ type: 'string' }, { type: 'null' }] } } });
 
-export function registerHistory(app: FastifyInstance, config: Config, db: PrismaClient) {
+export function registerHistory(app: FastifyInstance, config: Config, db: PrismaClient, provider: AnswerProvider) {
   const cookieName = config.nodeEnv === 'production' ? '__Host-medic_session' : 'medic_session';
   function getToken(request: FastifyRequest): string | undefined {
     const values = (request.headers.cookie ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(`${cookieName}=`));
@@ -64,11 +63,12 @@ export function registerHistory(app: FastifyInstance, config: Config, db: Prisma
       request.setDecorator('sessionId', owner.id);
     });
     history.decorateRequest('sessionId', '');
+    registerChat(history, db, provider, config.chatTimeoutMs);
     const ownerId = (request: FastifyRequest) => request.getDecorator<string>('sessionId');
     history.post<{ Body: { title?: string } }>('/api/v1/conversations', {
       schema: { body: { type: 'object', additionalProperties: false, properties: { title: { type: 'string', maxLength: 100, pattern: '\\S' } } }, response: { 201: conversationSchema } },
     }, async (request, reply) => {
-      const row = await db.conversation.create({ data: { sessionId: ownerId(request), title: request.body.title?.trim() ?? 'Nova conversa' }, select: conversationSelect });
+      const row = await db.conversation.create({ data: { sessionId: ownerId(request), title: request.body.title?.trim() ?? 'Nova conversa', titleIsAutomatic: request.body.title === undefined }, select: conversationSelect });
       return reply.code(201).send(publicConversation(row));
     });
     history.get<{ Querystring: PageQuery }>('/api/v1/conversations', {
@@ -97,11 +97,10 @@ export function registerHistory(app: FastifyInstance, config: Config, db: Prisma
       const rows = await db.message.findMany({ where: { conversationId: id, conversation: { sessionId }, ...(cursor ? { OR: [
         { createdAt: { gt: new Date(cursor.at) } }, { createdAt: new Date(cursor.at), id: { gt: cursor.id } },
       ] } : {}) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit + 1,
-      select: { id: true, role: true, content: true, status: true, createdAt: true, citations: { orderBy: { id: 'asc' }, select: { title: true, url: true } } } });
+      select: messageSelect });
       const items = rows.slice(0, limit);
       const last = items.at(-1);
-      return { items: items.map(row => ({ id: row.id, role: row.role.toLowerCase(), content: row.content,
-        status: row.status.toLowerCase(), createdAt: row.createdAt.toISOString(), sources: row.citations })),
+      return { items: items.map(publicMessage),
       nextCursor: rows.length > limit && last ? encodeCursor(scope, last.createdAt, last.id) : null };
     });
     history.delete<{ Params: { id: string } }>('/api/v1/conversations/:id', { schema: { params: idParams, response: { 204: { type: 'null', description: 'Conversa excluída.' } } } }, async (request, reply) => {

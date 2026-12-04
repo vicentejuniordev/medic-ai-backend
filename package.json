@@ -8,7 +8,7 @@
     "start": "node dist/server.js",
     "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json && tsc --noEmit --module nodenext --target es2023 --strict --skipLibCheck tests/*.ts prisma/seed.ts prisma.config.ts",
     "test": "tsx --test tests/*.test.ts",
-    "test:integration": "tsx --test tests/*.integration.ts",
+    "test:integration": "tsx --test --test-concurrency=1 tests/*.integration.ts",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
