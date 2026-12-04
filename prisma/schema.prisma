@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum MessageStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum EditorialStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  tokenHash String @unique @db.VarChar(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  conversations Conversation[]
+
+  @@index([expiresAt])
+}
+
+model Conversation {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  title String @db.VarChar(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages Message[]
+
+  @@index([sessionId, updatedAt, id])
+}
+
+model Message {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role MessageRole
+  status MessageStatus @default(PENDING)
+  content String @db.Text
+  clientMessageId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  citations MessageCitation[]
+
+  @@unique([conversationId, clientMessageId, role])
+  @@index([conversationId, createdAt, id])
+}
+
+model Topic {
+  id String @id @db.VarChar(40)
+  title String @db.VarChar(120)
+  description String @db.VarChar(300)
+  question String @db.VarChar(500)
+  icon String @db.VarChar(40)
+  color String @db.VarChar(30)
+  sortOrder Int
+  resources Resource[]
+}
+
+model Resource {
+  id String @id @default(uuid()) @db.Uuid
+  topicId String @db.VarChar(40)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title String @db.VarChar(200)
+  description String @db.Text
+  url String @unique @db.VarChar(2048)
+  status EditorialStatus @default(DRAFT)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  entries KnowledgeEntry[]
+
+  @@index([status, topicId, id])
+}
+
+model KnowledgeEntry {
+  id String @id @default(uuid()) @db.Uuid
+  resourceId String @db.Uuid
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  version Int @default(1)
+  content String @db.Text
+  status EditorialStatus @default(DRAFT)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  citations MessageCitation[]
+
+  @@index([resourceId, status])
+}
+
+model MessageCitation {
+  id String @id @default(uuid()) @db.Uuid
+  messageId String @db.Uuid
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  knowledgeEntryId String @db.Uuid
+  knowledgeEntry KnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Restrict)
+  title String @db.VarChar(200)
+  url String @db.VarChar(2048)
+
+  @@unique([messageId, knowledgeEntryId])
+  @@index([knowledgeEntryId])
+}

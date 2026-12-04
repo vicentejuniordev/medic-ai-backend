@@ -1,0 +1,46 @@
+import { randomUUID } from 'node:crypto';
+import Fastify, { LogController } from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { Config } from './config/env.js';
+
+type Dependencies = { checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
+
+export async function buildApp(config: Config, dependencies: Dependencies) {
+  const app = Fastify({
+    bodyLimit: 16 * 1024,
+    genReqId: () => randomUUID(),
+    logController: new LogController({ disableRequestLogging: true }),
+    logger: config.nodeEnv === 'test' ? false : { level: config.logLevel,
+      redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body', 'res.headers.set-cookie'] },
+  });
+  await app.register(cors, { origin: config.frontendOrigin, credentials: true });
+  await app.register(helmet);
+  await app.register(rateLimit, { max: 60, timeWindow: '1 minute' });
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
+  app.addHook('onResponse', async (request, reply) => {
+    request.log.info({ requestId: request.id, method: request.method, route: request.routeOptions.url,
+      statusCode: reply.statusCode, elapsedMs: reply.elapsedTime }, 'request completed');
+  });
+  app.setErrorHandler((error, request, reply) => {
+    const candidate = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined;
+    const status = typeof candidate === 'number' && candidate >= 400 && candidate <= 599 ? candidate : 500;
+    const code = status === 429 ? 'RATE_LIMITED' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status >= 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST';
+    reply.status(status).send({ error: { code, message: status >= 500 ? 'Erro interno do servidor.' : 'Requisição inválida ou limite excedido.', requestId: request.id } });
+  });
+  app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: {
+    code: 'NOT_FOUND', message: 'Rota não encontrada.', requestId: request.id,
+  } }));
+  app.get('/api/v1/health/live', async () => ({ status: 'ok' }));
+  app.get('/api/v1/health/ready', async (_request, reply) => {
+    try {
+      await dependencies.checkDatabase();
+      return { status: 'ok', database: 'up' };
+    } catch {
+      return reply.status(503).send({ status: 'unavailable', database: 'down' });
+    }
+  });
+  app.addHook('onClose', dependencies.closeDatabase);
+  return app;
+}
