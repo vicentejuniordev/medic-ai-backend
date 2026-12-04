@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Entregas 1–4: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca pública e OpenAPI disponíveis; envio de mensagens ainda será implementado. O frontend permanece com simulação e histórico local até B30–B33.
+Entregas 1–5: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca pública, OpenAPI e envio de mensagens com provedor determinístico disponíveis. O frontend permanece com simulação e histórico local até B30–B33.
 
 ## Executar localmente
 
@@ -62,7 +62,7 @@ DATABASE_URL="$TEST_DATABASE_URL" npm run db:seed
 npm run test:integration
 ```
 
-Defina `TEST_DATABASE_URL` antes desses comandos. Os testes exigem 4 temas e 3 referências do seed. Criam e removem apenas a sessão de teste. O seed mantém as referências como DRAFT; não há conteúdo clínico automaticamente aprovado.
+Defina `TEST_DATABASE_URL` antes desses comandos. Os testes exigem 4 temas e 3 referências do seed. Criam e removem suas sessões, conversas e fixtures sintéticas de conteúdo; use somente um banco exclusivo para testes. O seed mantém as referências como DRAFT; não há conteúdo clínico automaticamente aprovado.
 
 ## Dependências
 
@@ -70,7 +70,7 @@ Prisma CLI, Client e adapter usam a mesma versão fixa. O override de `effect` e
 
 ## Limites desta entrega
 
-Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário nem provedor de IA. A API permite criar conversas vazias e consultar histórico, mas envio de mensagens depende de B25–B29. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
+Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário nem provedor de IA. A API permite criar conversas, enviar mensagens e consultar histórico; o provedor retorna demonstração de escopo, sem conteúdo clínico ou IA. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
 
 ## Sessões e histórico
 
@@ -81,11 +81,12 @@ Todos os caminhos abaixo usam o prefixo `/api/v1`:
 | POST | /sessions | 201 ao criar, 200 ao retomar; `{ expiresAt }` e cookie na criação |
 | POST | /conversations | 201; `{ id, title, createdAt, updatedAt }`, corpo `{ "title": "opcional" }` |
 | GET | /conversations?limit=20&cursor=... | `{ items, nextCursor }`, mais recentes primeiro |
+| POST | /conversations/:id/messages | 200; `{ userMessage, assistantMessage }`, corpo `{ content, clientMessageId }` |
 | GET | /conversations/:id/messages?limit=20&cursor=... | `{ items, nextCursor }`, ordem cronológica |
 | DELETE | /conversations/:id | 204; 404 para inexistente ou de outra sessão |
 | DELETE | /conversations | 204; apaga apenas o histórico da sessão |
 
-Listas aceitam até 50 itens. Mensagens usam role/status em minúsculas e `sources: [{ title, url }]`. Requisições sem sessão válida retornam 401. `nextCursor: null` indica o fim. Para criar conversa sem título, envie `{}`. Cada erro inclui `{ error: { code, message, requestId } }`.
+Listas aceitam até 50 itens. Mensagens incluem `clientMessageId`, usam role/status em minúsculas e `sources: [{ title, url }]`. Requisições sem sessão válida retornam 401. `nextCursor: null` indica o fim. Para criar conversa sem título, envie `{}`. Cada erro inclui `{ error: { code, message, requestId } }`.
 
 No frontend, use `fetch(url, { credentials: 'include' })` e `Content-Type: application/json` para corpos JSON. O navegador fornece Origin; clientes como curl devem enviá-lo em POST/DELETE. Reutilize o cookie recebido de POST /sessions. Nunca salve tokens em localStorage. A sessão não renova o prazo ao ser retomada; 401 exige criar nova sessão e limpar o estado remoto da interface.
 
@@ -106,3 +107,13 @@ Recursos usam ordem crescente por data de criação e ID, com índices para os c
 Execute `npm run db:deploy` para aplicar os índices e a comparação Unicode. A stack exige PostgreSQL 18 com encoding UTF8. A migration configura `pg_unicode_fast` em Resource.title/description e Topic.title para evitar diferenças causadas pela localidade do servidor. Essa configuração fica no SQL das migrations, pois o schema Prisma não representa collations. Em bases grandes, revisar a janela de alteração de colunas e criação de índices antes de aplicar.
 
 O seed mantém a biblioteca vazia até a revisão dos materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). No frontend atual, adaptar `description` para `text`, `topic.title` para `category` e usar `id` como chave do card; apresentar estado vazio e paginar resultados. A conexão efetiva será feita em B30–B33.
+
+## Envio de mensagens
+
+Após `npm run db:deploy`, envie `{ "content": "Como explorar os temas?", "clientMessageId": "UUID" }` para `POST /api/v1/conversations/:id/messages`, com cookie e Origin. Retorna o par completo e seus IDs. Preserve clientMessageId/texto para repetir após falha de rede ou 503; repetir uma resposta concluída não cria mensagens nem chama o provedor outra vez.
+
+Conflitos retornam 409: identificador com outro texto, resposta já em andamento, conversa ocupada ou tentativa substituída. A geração usa reserva temporária no PostgreSQL e não mantém transação durante o provedor. Pendências abandonadas são recuperadas no próximo POST após expirar a reserva. `CHAT_TIMEOUT_MS` controla o prazo da geração (padrão 5000, entre 100 e 30000 ms); a reserva dura esse prazo mais 10 segundos.
+
+O provedor padrão responde sempre com uma demonstração de escopo, sem IA e sem afirmações clínicas; fontes permanecem vazias até haver base revisada. A interface de provedores já valida referências por IDs de entradas publicadas/revisadas e salva snapshots de título/URL. Não houve publicação de conteúdo do seed.
+
+Contrato, códigos de erro e estratégia de retry: [docs/CHAT.md](docs/CHAT.md). O frontend ainda precisa da integração HTTP em B30–B33. Os testes de integração usam arquivos em sequência por compartilharem o banco isolado; a concorrência da API é exercitada explicitamente dentro dos testes.

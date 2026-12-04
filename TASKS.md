@@ -46,15 +46,15 @@ Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de ori
 - [x] B23 — Definir fluxo interno de revisão, publicação, versionamento e arquivamento.
 - [x] B24 — Documentar contratos OpenAPI e testar filtros/cursor/rascunhos.
 
-## Entrega 5 — Chat determinístico (próxima)
+## Entrega 5 — Chat determinístico
 
-- [ ] B25 — Criar interface do provedor e conteúdo determinístico revisado.
-- [ ] B26 — Enviar pergunta com clientMessageId e persistência transacional.
-- [ ] B27 — Tratar concorrência por conversa, repetição, falha e recuperação de pendências.
-- [ ] B28 — Retornar referências rastreáveis e atualizar título/data da conversa.
-- [ ] B29 — Testar timeout, retries, propriedade, limite de conteúdo e exclusão durante envio.
+- [x] B25 — Criar interface do provedor e conteúdo determinístico revisado.
+- [x] B26 — Enviar pergunta com clientMessageId e persistência transacional.
+- [x] B27 — Tratar concorrência por conversa, repetição, falha e recuperação de pendências.
+- [x] B28 — Retornar referências rastreáveis e atualizar título/data da conversa.
+- [x] B29 — Testar timeout, retries, propriedade, limite de conteúdo e exclusão durante envio.
 
-## Entrega 6 — Integração frontend
+## Entrega 6 — Integração frontend (próxima)
 
 - [ ] B30 — Conectar serviço HTTP, sessão e histórico remoto.
 - [ ] B31 — Carregar temas/biblioteca e apresentar múltiplas fontes.
@@ -112,3 +112,17 @@ Validação da continuação: typecheck/build aprovados; 4 testes HTTP e 3 teste
 - Validação: schema válido, typecheck/build aprovados, 4 testes HTTP e 4 de integração aprovados. Migrations verificadas em banco existente e banco vazio, seed repetido e comparação Prisma sem diferenças.
 - Frontend revisado: mapeamentos description → text, topic.title → category, paginação e estado vazio registrados. Seus 5 testes e build passaram em cópia temporária; integração no navegador permanece em B30–B33.
 - Instalação das dependências auditada sem vulnerabilidades. O PostgreSQL temporário foi encerrado após a validação. Nenhum conteúdo editorial foi publicado nesta etapa.
+
+### Continuação em 04/12/2026 — B25–B29
+
+- Provedor substituível com AbortSignal e timeout; implementação padrão com texto fixo de escopo revisado tecnicamente, sem IA, recomendações clínicas ou fontes. Aprovação editorial de conteúdo de saúde permanece em B34–B37.
+- POST /conversations/:id/messages persiste pergunta/resposta em transações curtas e retorna o par completo. Histórico agora inclui clientMessageId para retomada.
+- Idempotência por conversa/ID/papel: replay concluído não regenera nem altera datas; texto diferente no mesmo ID retorna 409. FAILED retoma o mesmo par.
+- Reserva no PostgreSQL com relógio do banco, token e prazo: somente uma geração por conversa, inclusive entre instâncias. Testadas disputa simultânea e tentativa antiga sem permissão para gravar/liberar a nova.
+- Falhas e timeout marcam FAILED; pendências abandonadas são recuperadas no próximo POST após expirar a reserva. Exclusão ou sessão expirada durante geração impede salvar resposta.
+- Referências resolvidas somente por IDs de entradas e recursos publicados/revisados; snapshots de título/URL persistidos com rastreabilidade. Provedor padrão mantém sources vazio; seed não foi publicado.
+- Título automático pela primeira pergunta, preservando títulos explícitos; ordem pergunta/resposta garantida por datas crescentes. updatedAt atualizado na reserva/conclusão/falha.
+- Schema válido, typecheck/build aprovados, 4 testes HTTP e 14 de integração aprovados. Migrations validadas em banco existente e vazio; seed repetido; comparação Prisma sem diferenças.
+- Build compilado validado por HTTP real: readiness, sessão, conversa, envio, replay, histórico e exclusão. Sem teste de navegador nesta entrega.
+- Frontend revisado (service/useChat/App): uso de IDs do servidor, manutenção de clientMessageId no retry, estados pending/failed e múltiplas fontes registrados em docs/CHAT.md. Seus 5 testes e build passaram em cópia temporária; conexão HTTP permanece em B30–B33.
+- Nenhuma medição de carga ou publicação realizada. PostgreSQL temporário encerrado após validação. Comando de integração serializa arquivos que compartilham o banco; concorrência da API é exercitada explicitamente nos testes.

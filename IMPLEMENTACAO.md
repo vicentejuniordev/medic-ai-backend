@@ -19,7 +19,7 @@ O frontend atual tem quatro temas, três links, respostas simuladas, limite de p
 7. Recuperação de conteúdo e provedor de IA.
 8. Preparação para publicação e operação.
 
-As etapas 1 e 2 formam a primeira entrega. As etapas 3 e 4 foram implementadas nas continuações, com o fluxo editorial definido e controles administrativos de escrita ainda pendentes. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
+As etapas 1 e 2 formam a primeira entrega. As etapas 3–5 foram implementadas nas continuações, com provedor demonstrativo de escopo, fluxo editorial definido e controles administrativos de escrita ainda pendentes. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
 
 ## 3. Arquitetura
 
@@ -73,7 +73,7 @@ Entradas publicadas serão imutáveis: alteração editorial cria nova entrada/v
 | POST | /conversations | Implementado |
 | GET | /conversations?cursor=&limit= | Implementado |
 | GET | /conversations/:id/messages?cursor=&limit= | Implementado |
-| POST | /conversations/:id/messages | Planejado |
+| POST | /conversations/:id/messages | Implementado |
 | DELETE | /conversations/:id | Implementado |
 | DELETE | /conversations | Implementado |
 
@@ -85,9 +85,9 @@ Criar conversa: `{ "title": "opcional" }`; sem título, usar título provisório
 { "content": "Como conhecer hábitos saudáveis?", "clientMessageId": "UUID" }
 ```
 
-Retorno proposto: `{ userMessage, assistantMessage }`. Mensagem contém `id`, `role` em minúsculas, `content`, `status`, `createdAt` e `sources: [{ title, url }]`. O serviço converte os enums do banco para o contrato público. A mensagem do usuário tem limite de 2.000 caracteres após trim; resposta tem limite próprio no provedor.
+Retorno proposto: `{ userMessage, assistantMessage }`. Mensagem contém `id`, `role` em minúsculas, `content`, `status`, `createdAt` e `sources: [{ title, url }]`. O serviço converte os enums do banco para o contrato público. Mensagens também incluem clientMessageId para retomada após falha/recarregamento. A mensagem do usuário tem limite de 2.000 caracteres após trim; resposta tem limite próprio no provedor.
 
-Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 403 para origem não autorizada, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Schemas de resposta e OpenAPI dinâmico estão disponíveis em /api/v1/openapi.json. O contrato inclui cookie de sessão, Origin obrigatório em mutações e schemas de erro; o envio de mensagens continua planejado.
+Erro padrão: `{ error: { code, message, requestId } }`. Usar 400 para validação, 401 para sessão inválida, 404 para conversa inexistente ou alheia, 403 para origem não autorizada, 409 para envio conflitante, 429 para limite e 503 para dependência indisponível. Schemas de resposta e OpenAPI dinâmico estão disponíveis em /api/v1/openapi.json. O contrato inclui cookie de sessão, Origin obrigatório em mutações e schemas de erro, inclusive envio de mensagens e seus conflitos/falhas.
 
 ## 6. Sessões, privacidade e autorização
 
@@ -107,7 +107,7 @@ Logs guardam método, rota, status, latência e requestId gerado pelo servidor. 
 4. Persistir resposta concluída e citações em transação curta.
 5. Em falha, marcar status FAILED; repetição com mesmo ID retoma com política definida sem duplicar pergunta.
 
-Serializar envios por conversa e definir recuperação de PENDING abandonado antes de conectar IA. Excluir uma conversa durante geração não deve recriar conteúdo. Primeira implementação usa conteúdo determinístico revisado; não copiar o seletor por palavras-chave como mecanismo suficiente de proteção.
+Envios são serializados por reserva com token e expiração no PostgreSQL; pendências abandonadas são recuperadas no próximo POST. Excluir conversa durante geração impede recriar conteúdo. O provedor demonstrativo usa texto fixo de escopo revisado tecnicamente, sem afirmações clínicas ou fontes; não utiliza seletor por palavras-chave. Conteúdo clínico e recuperação ainda dependem da revisão editorial em B34–B37.
 
 Na etapa de IA, recuperar somente entradas publicadas e revisadas; começar com busca textual PostgreSQL. Não inventar fontes. Ausência de base deve resultar em resposta explícita de insuficiência. Validar escopo educativo, referências, perguntas fora de escopo, manipulação de instruções, timeout e limites de custo em conjunto de avaliação revisado. Busca vetorial e filas entram apenas quando necessárias.
 
@@ -149,3 +149,15 @@ O plugin oficial @fastify/swagger gera OpenAPI 3.0.3 a partir dos schemas regist
 B23 define o processo em docs/EDITORIAL.md; não cria API administrativa, não implementa serviço de versionamento e não aprova conteúdo. Esses controles de escrita serão necessários na preparação da base B34. Os três recursos iniciais continuam em DRAFT e a biblioteca pós-seed está vazia por decisão editorial.
 
 Frontend revisado em src/data/topics.ts e App.tsx: temas são diretamente compatíveis. Cards da biblioteca precisam mapear description → text e topic.title → category, usar id como chave e apresentar busca/paginação remota e estado vazio. A integração no navegador permanece em B30–B33, após o envio de mensagens B25–B29.
+
+## 13. Chat determinístico — B25–B29
+
+Implementado POST /conversations/:id/messages, com provedor substituível, pergunta/resposta transacionais, retries sem duplicação e controle de concorrência entre instâncias. A migration acrescenta titleIsAutomatic, generationToken e generationExpiresAt à conversa, com constraint de consistência da reserva. O cliente nunca recebe os campos de reserva.
+
+A geração não mantém transação/conexão ocupada. CHAT_TIMEOUT_MS (100–30000, padrão 5000) limita a espera; reserva dura timeout + 10000 ms e usa relógio do banco. A conclusão verifica token e prazo; uma tentativa antiga não pode gravar nem liberar outra. Pendências expiradas viram FAILED na próxima tentativa. Exclusão ou sessão expirada durante geração impede persistência da resposta.
+
+O contrato público agora inclui clientMessageId tanto no POST quanto no GET do histórico. Mesmo ID/texto devolve resposta concluída sem regenerar ou alterar datas. Outro texto no mesmo ID retorna 409. Retomada de FAILED reutiliza os IDs/datas originais. Resposta é limitada a 6000 unidades UTF-16, pergunta a 2000 após trim; até 5 entradas citadas, verificadas como publicadas/revisadas junto aos recursos. Citações guardam snapshots e vínculo à entrada.
+
+Provedor padrão: mensagem fixa de demonstração e limites do produto, sem recomendações clínicas, IA ou fontes. O texto passou por revisão técnica; não houve aprovação clínica nem publicação de rascunhos. B34–B37 permanecem necessários para respostas baseadas em conteúdo de saúde.
+
+Detalhes de status, repetição, recuperação e integração estão em docs/CHAT.md. Os testes de integração executam arquivos em sequência por compartilharem banco/seed; os testes de concorrência criam explicitamente duas instâncias e conexões independentes dentro do cenário. O frontend permanece com mock/localStorage até B30–B33; revisão de contrato não substitui teste no navegador.
