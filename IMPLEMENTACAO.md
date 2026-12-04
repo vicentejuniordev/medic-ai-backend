@@ -6,7 +6,7 @@ Data inicial: 04/12/2026. Stack: Node.js 24, TypeScript, Fastify 5, PostgreSQL 1
 
 Transformar os recursos do frontend React existente em uma aplicação persistente: assistente educativo, histórico por navegador, temas e biblioteca de materiais oficiais. Fontes analisadas no repositório vizinho: `src/features/chat/service.ts`, `useChat.ts`, `src/data/topics.ts` e `App.tsx`.
 
-O frontend atual tem quatro temas, três links, respostas simuladas, limite de pergunta de 2.000 caracteres e histórico em localStorage. Não possui login, API ou IA conectada.
+O frontend inicial tinha quatro temas, três links, respostas simuladas e histórico em localStorage. A entrega 6 conectou sessões, histórico, temas, biblioteca e chat à API; mantém limite de pergunta de 2.000 caracteres, sem login ou IA conectada.
 
 ## 2. Escopo e ordem
 
@@ -19,7 +19,7 @@ O frontend atual tem quatro temas, três links, respostas simuladas, limite de p
 7. Recuperação de conteúdo e provedor de IA.
 8. Preparação para publicação e operação.
 
-As etapas 1 e 2 formam a primeira entrega. As etapas 3–5 foram implementadas nas continuações, com provedor demonstrativo de escopo, fluxo editorial definido e controles administrativos de escrita ainda pendentes. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
+As etapas 1 e 2 formam a primeira entrega. As etapas 3–6 foram implementadas nas continuações, com frontend conectado, provedor demonstrativo de escopo, fluxo editorial definido e controles administrativos de escrita ainda pendentes. O andamento detalhado está em TASKS.md. As demais etapas não devem ser tratadas como implementadas pelo fato de seus modelos já existirem no banco.
 
 ## 3. Arquitetura
 
@@ -161,3 +161,10 @@ O contrato público agora inclui clientMessageId tanto no POST quanto no GET do 
 Provedor padrão: mensagem fixa de demonstração e limites do produto, sem recomendações clínicas, IA ou fontes. O texto passou por revisão técnica; não houve aprovação clínica nem publicação de rascunhos. B34–B37 permanecem necessários para respostas baseadas em conteúdo de saúde.
 
 Detalhes de status, repetição, recuperação e integração estão em docs/CHAT.md. Os testes de integração executam arquivos em sequência por compartilharem banco/seed; os testes de concorrência criam explicitamente duas instâncias e conexões independentes dentro do cenário. O frontend permanece com mock/localStorage até B30–B33; revisão de contrato não substitui teste no navegador.
+
+
+## 14. Integração frontend — B30–B33
+
+Concluída no repositório `../medic-ai-frontend`; contratos e detalhes em docs/CHAT.md. O serviço usa proxy de mesma origem, credentials include, sessão antes do histórico e IDs do servidor. O hook trata 401, falhas de rede, retry com mesmo clientMessageId, paginação e exclusões remotas. A biblioteca usa busca remota e renderiza somente os materiais retornados pela API. Fontes são múltiplas, com título/URL. Textos descrevem histórico no servidor e demonstração sem IA. O legado local é preservado, sem importação automática; um importador opt-in permanece fora da implementação atual.
+
+Build e 8 testes do serviço frontend passaram. A integração foi efetivamente testada em Chromium headless com API compilada/PostgreSQL isolado, incluindo perda de resposta após persistência, replay sem duplicatas, reload, cookie HttpOnly, 401 e exclusões. Fixtures sintéticas em viewport mobile verificaram paginação, múltiplas fontes e erros. Nenhum material do seed foi publicado. Revisão visual manual, base revisada, recuperação e IA continuam pendentes nas próximas etapas.

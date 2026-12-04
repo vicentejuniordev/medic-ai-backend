@@ -53,8 +53,14 @@ O provedor não pode fornecer títulos ou URLs de citações diretamente. Na con
 
 O provedor padrão retorna `sources: []`: a base do seed continua em DRAFT e não há conteúdo aprovado para fundamentar respostas. Os testes de referências usam somente fixtures sintéticas em banco isolado, removidas ao terminar.
 
-## Revisão de integração
+## Integração do frontend — B30–B33
 
-O frontend atual ainda cria UUIDs de conversa e mensagens no navegador, usa sendMessage simulado e persiste em localStorage. Em B30–B33, adaptar o serviço para enviar ID da conversa, texto e clientMessageId; guardar esse ID durante falhas/recarregamento; tratar pending/failed; substituir os dois itens otimistas pelos IDs reais e renderizar múltiplas fontes. Falhas precisam de tratamento explícito no hook, além de finally para liberar busy.
+Implementada em `../medic-ai-frontend`. O serviço usa `/api/v1` pela mesma origem, credentials include e cookies HttpOnly. O proxy de desenvolvimento Vite encaminha à porta 3333 preservando Origin; produção exige proxy próprio HTTPS. IDs de conversa vêm da API; o clientMessageId é gerado uma vez por tentativa e mantido no retry manual.
 
-Não importar automaticamente o histórico local. Validar o fluxo completo no navegador quando a integração HTTP for implementada. Esta entrega verifica o contrato e mantém os testes/build do frontend como base, sem afirmar integração de ponta a ponta concluída.
+O hook serializa ações com uma trava imediata, carrega páginas de histórico e reconcilia o par retornado por clientMessageId/papel para substituir os itens otimistas. Falhas transitórias preservam texto/ID; Retry-After é respeitado. Falhas permanentes são apresentadas sem recriar automaticamente conversas. Uma resposta concluída permanece concluída mesmo sem nova consulta à lista da sidebar. Fontes são listas com título/URL e a interface permite somente links HTTP/HTTPS.
+
+Após recarregar, abrir uma conversa permite verificar/repetir respostas pending/failed com o ID/texto persistido. Os pares podem atravessar páginas; a interface exige carregar o usuário correspondente antes de repetir. Não se armazena conteúdo de mensagens novas ou tokens em localStorage. Se o envio nunca chegou ao servidor, a tentativa não é recuperável após recarregar. Histórico local legado permanece intocado; importação futura precisa ser opt-in e ainda não foi implementada.
+
+401 limpa o estado remoto inacessível e cria nova sessão sem reenviar a pergunta anterior. Falha ao criar conversa mantém o texto no composer. Exclusões exigem confirmação e atualizam a interface só após sucesso. A biblioteca e os temas usam a API; materiais do seed continuam ocultos.
+
+Validação realizada: build, 8 testes do serviço e testes em Chromium headless com API compilada e PostgreSQL 18 isolado. O teste de perda de resposta executa a solicitação real no servidor antes de interromper a entrega ao navegador, depois comprova replay com ID/corpo idênticos e ausência de duplicatas após reload. Sessão/cookie, recuperação de 401, biblioteca vazia/busca e exclusões também foram testados com API real. Paginação, múltiplas fontes, 429/Retry-After e retomada pending/failed foram exercitados com fixtures sintéticas de interface em viewport mobile. Não houve revisão visual manual nem aprovação editorial de conteúdo.

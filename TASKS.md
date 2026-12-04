@@ -54,12 +54,12 @@ Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de ori
 - [x] B28 — Retornar referências rastreáveis e atualizar título/data da conversa.
 - [x] B29 — Testar timeout, retries, propriedade, limite de conteúdo e exclusão durante envio.
 
-## Entrega 6 — Integração frontend (próxima)
+## Entrega 6 — Integração frontend
 
-- [ ] B30 — Conectar serviço HTTP, sessão e histórico remoto.
-- [ ] B31 — Carregar temas/biblioteca e apresentar múltiplas fontes.
-- [ ] B32 — Implementar falhas de rede, repetição e exclusão remota.
-- [ ] B33 — Atualizar textos e validar fluxo completo; manter importação local como opt-in.
+- [x] B30 — Conectar serviço HTTP, sessão e histórico remoto.
+- [x] B31 — Carregar temas/biblioteca e apresentar múltiplas fontes.
+- [x] B32 — Implementar falhas de rede, repetição e exclusão remota.
+- [x] B33 — Atualizar textos e validar fluxo completo; manter importação local como opt-in.
 
 ## Entrega 7 — IA fundamentada
 
@@ -126,3 +126,20 @@ Validação da continuação: typecheck/build aprovados; 4 testes HTTP e 3 teste
 - Build compilado validado por HTTP real: readiness, sessão, conversa, envio, replay, histórico e exclusão. Sem teste de navegador nesta entrega.
 - Frontend revisado (service/useChat/App): uso de IDs do servidor, manutenção de clientMessageId no retry, estados pending/failed e múltiplas fontes registrados em docs/CHAT.md. Seus 5 testes e build passaram em cópia temporária; conexão HTTP permanece em B30–B33.
 - Nenhuma medição de carga ou publicação realizada. PostgreSQL temporário encerrado após validação. Comando de integração serializa arquivos que compartilham o banco; concorrência da API é exercitada explicitamente nos testes.
+
+
+### Continuação em 04/12/2026 — B30–B33
+
+- Analisadas as entregas 1–5 e revalidados schema, typecheck, build, 4 testes HTTP e 14 testes de integração com PostgreSQL 18 exclusivo. Quatro migrations aplicadas em banco vazio e seed repetido sem publicar rascunhos.
+- Integração implementada no repositório vizinho `../medic-ai-frontend`: serviço HTTP com cookie HttpOnly/credentials include, sessão inicial e recuperação de 401, conversas e mensagens paginadas, seleção e IDs do servidor.
+- Temas e biblioteca carregados da API; busca remota com cancelamento de consultas substituídas, paginação e estados de carregamento, erro e ausência de materiais publicados. Múltiplas fontes renderizadas com título/URL, aceitando somente links HTTP/HTTPS.
+- Envio otimista reconciliado pelo par do servidor; retry manual mantém texto/clientMessageId e respeita Retry-After. Pending/failed persistidos podem ser retomados ao abrir o histórico após recarregar. Sem retries automáticos nem armazenamento de tokens no JavaScript.
+- Exclusões individuais e do histórico confirmadas pelo usuário e refletidas na interface somente após sucesso remoto. Falha de exclusão preserva o estado exibido.
+- Textos atualizados sobre demonstração sem IA e histórico no servidor; data de expiração da sessão exibida. Legado local preservado e sem importação automática. Importador opt-in ainda não implementado; sua criação não foi necessária para conectar os fluxos atuais.
+- Frontend: build e 8 testes HTTP/serviço aprovados. Nenhuma dependência adicionada ou atualizada.
+- **Integração efetivamente testada no navegador:** Chromium headless com Vite/proxy, API compilada e PostgreSQL isolado; sessão/cookie HttpOnly, quatro temas, envio, reload, expiração/perda de cookie com recuperação de 401, biblioteca vazia/busca, exclusão individual e do histórico.
+- **Resposta perdida:** teste interrompe a resposta HTTP depois de o servidor gravar o par; repetição usa corpo/ID idênticos e recupera o resultado, mantendo apenas quatro mensagens após duas perguntas e recarregamento.
+- **Fixtures de interface, sem publicação de conteúdo:** paginação de conversas/mensagens/biblioteca, múltiplas fontes, 429/Retry-After, pending/failed e falha de exclusão. Viewport 390 × 844 sem overflow horizontal. Isso não substitui revisão visual manual desktop/mobile.
+- Testes reproduzíveis em `../medic-ai-frontend/tests/browser.mjs` e `browser-fixtures.mjs`; requisitos e comandos no README do frontend. Revisão de código, autorização e uso de recursos: mutações continuam protegidas pela API, UUID de retry estável, trava imediata de ações no frontend, cancelamento de busca e ausência de importação/localStorage novos.
+- B34–B37 continuam pendentes: base editorial revisada, recuperação textual, provedor de IA e avaliações. Não houve publicação, chamada a IA ou alteração de dependências nesta entrega.
+- Validação final também executada diretamente no frontend atualizado: 8 testes e build aprovados; diff sem erros nos dois repositórios. API, Vite e PostgreSQL temporários encerrados após os testes.

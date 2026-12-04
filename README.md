@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Entregas 1–5: fundação HTTP, persistência, sessões anônimas, proteção CSRF e histórico com autorização e paginação. Biblioteca pública, OpenAPI e envio de mensagens com provedor determinístico disponíveis. O frontend permanece com simulação e histórico local até B30–B33.
+Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, proteção CSRF, histórico, biblioteca pública, OpenAPI e chat determinístico. O projeto vizinho `../medic-ai-frontend` está conectado à API, com paginação, repetição de envios, múltiplas fontes e exclusão remota. O provedor continua demonstrativo, sem IA; a preparação da base revisada e a recuperação textual começam em B34.
 
 ## Executar localmente
 
@@ -106,7 +106,7 @@ Recursos usam ordem crescente por data de criação e ID, com índices para os c
 
 Execute `npm run db:deploy` para aplicar os índices e a comparação Unicode. A stack exige PostgreSQL 18 com encoding UTF8. A migration configura `pg_unicode_fast` em Resource.title/description e Topic.title para evitar diferenças causadas pela localidade do servidor. Essa configuração fica no SQL das migrations, pois o schema Prisma não representa collations. Em bases grandes, revisar a janela de alteração de colunas e criação de índices antes de aplicar.
 
-O seed mantém a biblioteca vazia até a revisão dos materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). No frontend atual, adaptar `description` para `text`, `topic.title` para `category` e usar `id` como chave do card; apresentar estado vazio e paginar resultados. A conexão efetiva será feita em B30–B33.
+O seed mantém a biblioteca vazia até a revisão dos materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). O frontend integrado usa `description`, `topic.title` e `id` diretamente, exibe estado vazio e permite carregar páginas de materiais. A busca é executada no servidor e consultas substituídas são canceladas.
 
 ## Envio de mensagens
 
@@ -116,4 +116,20 @@ Conflitos retornam 409: identificador com outro texto, resposta já em andamento
 
 O provedor padrão responde sempre com uma demonstração de escopo, sem IA e sem afirmações clínicas; fontes permanecem vazias até haver base revisada. A interface de provedores já valida referências por IDs de entradas publicadas/revisadas e salva snapshots de título/URL. Não houve publicação de conteúdo do seed.
 
-Contrato, códigos de erro e estratégia de retry: [docs/CHAT.md](docs/CHAT.md). O frontend ainda precisa da integração HTTP em B30–B33. Os testes de integração usam arquivos em sequência por compartilharem o banco isolado; a concorrência da API é exercitada explicitamente dentro dos testes.
+Contrato, códigos de erro e estratégia de retry: [docs/CHAT.md](docs/CHAT.md). A integração HTTP de B30–B33 está implementada no projeto vizinho e foi validada em Chromium headless com API e PostgreSQL isolado. Os testes de integração usam arquivos em sequência por compartilharem o banco isolado; a concorrência da API é exercitada explicitamente dentro dos testes.
+
+
+## Frontend conectado
+
+No backend, use `FRONTEND_ORIGIN=http://localhost:5173` e a porta padrão 3333. No repositório `../medic-ai-frontend`, execute:
+
+```bash
+npm ci
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Abra `http://localhost:5173`. O proxy Vite encaminha `/api` para `http://localhost:3333`, preservando Origin e cookies. Para produção, configure um proxy HTTPS de mesma origem para `/api`; o proxy Vite existe apenas no desenvolvimento.
+
+O frontend cria/retoma sessão antes de carregar conversas, limpa o estado inacessível ao receber 401 e permite repetir envios com mesmo texto/clientMessageId após falhas transitórias. Ao recarregar, mensagens pending/failed podem ser retomadas pelo histórico remoto. Tentativas que não chegaram ao servidor não são recuperadas após recarregar. O legado em localStorage não é importado nem apagado; um importador futuro deverá exigir opt-in.
+
+Os comandos e requisitos da suíte de navegador estão no README do frontend. O registro em TASKS.md distingue os testes com API real das fixtures de interface para múltiplas fontes/paginação. Não houve revisão visual manual nesta entrega.
