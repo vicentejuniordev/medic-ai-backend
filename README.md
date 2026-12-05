@@ -37,6 +37,9 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 | Comando | Uso |
 | --- | --- |
 | `npm run knowledge:manage -- arquivo.json` | Operação editorial interna, com decisão humana registrada |
+| `npm run knowledge:review -- import corpus.json` | Importar base governamental como rascunho, sem publicação |
+| `npm run knowledge:review -- export arquivo.json` | Exportar textos, hashes e auditoria para revisão privada |
+| `npm run knowledge:evaluate -- casos.json relatorio.json --live` | Avaliar Gemini real e gerar relatório pendente de revisão |
 | `npm run sessions:purge` | Expurgar sessões expiradas após build (produção) |
 | `npm run sessions:purge:dev` | Expurgar sessões em desenvolvimento |
 | `npm run dev` | Desenvolvimento com recarga |

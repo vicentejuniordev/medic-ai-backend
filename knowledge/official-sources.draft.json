@@ -1,0 +1,47 @@
+{
+  "status": "DRAFT_REQUIRES_HUMAN_REVIEW",
+  "preparedAt": "2026-12-05",
+  "provenance": "Resumos editoriais preparados por IA a partir de páginas governamentais; não são transcrições oficiais. Conferir exatidão, atualidade, contexto e direitos de uso antes da publicação.",
+  "review": {
+    "approvedBy": null,
+    "approvedAt": null
+  },
+  "items": [
+    {
+      "topicId": "prevention",
+      "title": "Higiene das mãos e prevenção de infecções — HU Brasil",
+      "description": "Resumo editorial em revisão de informação educativa de hospital universitário federal.",
+      "url": "https://www.gov.br/hubrasil/pt-br/hospitais-universitarios/regiao-centro-oeste/humap-ufms/comunicacao/noticias/humap-ufms-alerta-para-a-importancia-da-lavagem-das-maos-na-prevencao-de-infeccoes",
+      "sourceVersion": "Página institucional consultada em 05/12/2026; data/versão a confirmar pelo revisor.",
+      "audience": "População geral; educação sobre higiene das mãos.",
+      "content": "Higiene das mãos e prevenção de infecções. O hospital universitário Humap-UFMS apresenta a lavagem das mãos como medida de prevenção de infecções. A orientação educativa descreve o uso de água e sabonete e a limpeza de todas as regiões das mãos, incluindo dorso, espaços entre os dedos, polegares e unhas. Resumo editorial para a população geral, baseado na página institucional consultada em 05/12/2026; não é transcrição oficial nem orientação para avaliar casos individuais."
+    },
+    {
+      "topicId": "vaccines",
+      "title": "Vacinação no SUS — informações gerais",
+      "description": "Apresentação educativa do portal de vacinação do Ministério da Saúde, sem esquemas individuais.",
+      "url": "https://www.gov.br/saude/pt-br/vacinacao/",
+      "sourceVersion": "Página institucional consultada em 05/12/2026; calendário vigente deve ser conferido na fonte.",
+      "audience": "População geral; informação sobre acesso ao calendário oficial.",
+      "content": "Vacinação no SUS. O Ministério da Saúde informa que as vacinas do calendário nacional estão disponíveis no SUS durante o ano. O portal oficial reúne informações sobre vacinação e acesso ao calendário nacional. Resumo editorial para a população geral, baseado na página consultada em 05/12/2026. Este texto não contém esquema vacinal, doses ou intervalos e não permite determinar quais vacinas uma pessoa deve receber; o calendário vigente e as condições individuais precisam ser verificados com a equipe de saúde."
+    },
+    {
+      "topicId": "habits",
+      "title": "Atividade física — educação em saúde da SES-MG",
+      "description": "Introdução ao movimento no cotidiano baseada em página oficial da Secretaria de Estado de Saúde de Minas Gerais.",
+      "url": "https://www.saude.mg.gov.br/vidasaudavel/atividade-fisica/",
+      "sourceVersion": "Página institucional consultada em 05/12/2026; referencia o guia do Ministério da Saúde de 2021.",
+      "audience": "População geral; introdução educativa, sem prescrição de exercício.",
+      "content": "Atividade física e hábitos saudáveis. A Secretaria de Estado de Saúde de Minas Gerais apresenta o Guia de Atividade Física para a População Brasileira, lançado pelo Ministério da Saúde em 2021, como referência de educação em saúde para uma vida ativa. A página destaca que realizar alguma atividade física é melhor do que nenhuma. Resumo editorial para a população geral, baseado na página consultada em 05/12/2026; não estabelece intensidade, duração ou exercícios para pessoas específicas. Recomendações variam conforme faixa etária e condições de saúde."
+    },
+    {
+      "topicId": "nutrition",
+      "title": "Guias alimentares — diretrizes oficiais",
+      "description": "Introdução aos guias oficiais de alimentação do Ministério da Saúde, sem dieta individualizada.",
+      "url": "https://www.gov.br/saude/pt-br/composicao/saps/promocao-da-saude/guias-alimentares/guias-alimentares",
+      "sourceVersion": "Página institucional consultada em 05/12/2026; edições dos guias devem ser conferidas na fonte.",
+      "audience": "População geral; introdução à educação alimentar.",
+      "content": "Alimentação saudável e guias alimentares. O Ministério da Saúde apresenta os guias alimentares como instrumentos que estabelecem diretrizes oficiais de alimentação saudável para a população. Esses materiais apoiam a educação alimentar e nutricional e consideram a diversidade e a cultura alimentar. Resumo editorial para a população geral, baseado na página institucional consultada em 05/12/2026; não constitui dieta individualizada, orientação para doença específica ou substituição de acompanhamento profissional."
+    }
+  ]
+}

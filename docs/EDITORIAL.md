@@ -66,3 +66,7 @@ publishVersion usa a mesma estrutura, com o ID e hash da entrada. Publicar recur
 A migration `202612040005_knowledge_editorial` adiciona unicidade de versão, versão positiva, auditoria, quota diária, trigger e índice GIN por expressão. Ela recusa duplicatas ou versões não positivas existentes, sem renumerar silenciosamente citações. Antes de aplicar em ambiente com dados reais, confira essas condições, backup e janela de criação do índice. A aplicação em banco vazio e a atualização de banco com as quatro migrations anteriores são verificadas em ambientes isolados.
 
 O schema Prisma não representa índice por expressão, trigger ou CHECKs; esses controles permanecem no SQL versionado. O seed não cria entradas nem aprova os materiais reais. A recuperação textual e seus limites estão em [GROUNDING.md](GROUNDING.md); B34 só será concluída integralmente após preparar/revisar a base real e B37 após avaliar/aprovar o conjunto de liberação.
+
+## Pacote de fontes oficiais e exportação
+
+A base inicial em `knowledge/official-sources.draft.json` reúne resumos em revisão de fontes governamentais para os quatro temas. Use `knowledge:review import` para criar os rascunhos de forma transacional e idempotente, e `knowledge:review export` para entregar texto integral, hashes e auditoria ao responsável. O fluxo completo, limitações e fontes estão em [knowledge/REVIEW.md](../knowledge/REVIEW.md). Esses comandos não registram aprovação humana nem publicam materiais.

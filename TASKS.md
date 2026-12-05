@@ -70,6 +70,10 @@ Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de ori
 
 B34 parcial: serviço/CLI editorial, auditoria, versionamento e recuperação textual implementados e testados; preparação e revisão da base real ainda pendentes. B35/B36 concluídos no escopo técnico experimental, com seleção de trechos literais e transporte Gemini simulado em testes. B37 exige avaliação real do modelo e aprovação editorial; Gemini permanece bloqueado em produção.
 
+Continuação em 05/12/2026: base inicial de quatro resumos de fontes governamentais preparada em `knowledge/official-sources.draft.json`, ainda em revisão. Importação transacional/idempotente de rascunhos e exportação privada de textos/hashes/auditoria implementadas. Executor de avaliação real gera relatório com modelo, hashes, limites, respostas, referências e latência, mantendo cenários manuais e aprovação explicitamente pendentes. Procedimento e fontes em [knowledge/REVIEW.md](knowledge/REVIEW.md).
+
+Para fechar B34: responsável habilitado precisa conferir os resumos e fontes, registrar revisão dos hashes e publicar recursos/versões no ambiente escolhido. Para fechar B37: configurar chave/modelo Gemini, executar avaliação real contra a base revisada e registrar revisão dos casos e aprovação vinculada ao relatório. A escolha de fontes oficiais já foi definida pelo usuário; isso não constitui aprovação dos resumos preparados por IA.
+
 ## Entrega 8 — Operação
 
 - [ ] B38 — Definir hospedagem, TLS, segredos e pool de conexões.
@@ -78,6 +82,15 @@ B34 parcial: serviço/CLI editorial, auditoria, versionamento e recuperação te
 - [ ] B41 — Validar observabilidade, privacidade e teste de ponta a ponta antes de publicação.
 
 ## Registro de validação
+
+### Continuação em 05/12/2026 — preparação de B34/B37
+
+- Pesquisadas fontes governamentais: Ministério da Saúde, SES-MG e Humap-UFMS/HU Brasil. Quatro resumos curtos identificados como adaptações editoriais em DRAFT, com fonte, público e referência temporal. Sem publicação automática ou mudanças no seed.
+- Adicionados `knowledge:review import/export` e `knowledge:evaluate`; arquivos de saída privados (0600), sem sobrescrita e sem chaves ou dados de sessões. Aprovação humana nunca é gerada pelo executor.
+- Conjunto ampliado para 15 casos, dos quais cinco exigem cenário manual. Relatório identifica discrepâncias e falhas, hash do conjunto/prompt/corpus e alteração do corpus entre início/fim. Não equivale a avaliação HTTP ou validação clínica.
+- Typecheck e build aprovados; 14 testes unitários/HTTP e 20 testes de integração aprovados em PostgreSQL 18 temporário, exclusivo dos testes. Cinco migrations aplicadas em banco vazio e seed repetido.
+- Testadas importação repetível, rollback de lote com conflito, preservação de rascunhos, hash de publicação/arquivamento, classificação de resultados e ocultação de payloads de erro. CLI importou o pacote oficial duas vezes e exportou sete recursos/quatro versões em rascunho, com zero entradas elegíveis e permissão 0600.
+- Nenhuma chamada ao Gemini real: chave e modelo não estão configurados no ambiente local. B34/B37 continuam abertas pela revisão/publicação e avaliação/aprovação reais, respectivamente. Banco da aplicação e frontend não foram alterados.
 
 Validação em 04/12/2026:
 

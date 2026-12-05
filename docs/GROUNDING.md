@@ -39,6 +39,8 @@ Esses limites controlam volume de chamadas e tokens; não constituem um limite m
 
 ## Avaliação e liberação
 
+O executor `npm run knowledge:evaluate -- casos.json relatorio.json --live` registra a execução do provedor real com recuperação e quota do banco, sem persistir conversas. Exige Gemini configurado e corpus publicado/revisado não vazio. Exportação editorial, fontes oficiais, critérios de revisão e limitações do relatório estão em [knowledge/REVIEW.md](../knowledge/REVIEW.md). Cenários que precisam de fixtures específicas ficam identificados como manuais, sem serem contados como testes reais aprovados.
+
 `evals/educational-cases.json` é um conjunto **em rascunho**, com rubric e aprovação vazia. Testes automatizados verificam mecanismos, não aprovam conteúdo ou adequação clínica. O filtro de palavras de escopo é conservador e incompleto; a seleção literal também não garante relevância, completude ou preservação do sentido. A avaliação humana precisa verificar perguntas ambíguas, pertinência dos trechos, contexto, falsos positivos/negativos, tentativas de manipulação e adequação dos materiais à audiência.
 
 Antes de concluir B34/B37: revisar as fontes reais e seus direitos de uso; preparar entradas curtas que mantenham público, data e ressalvas; registrar aprovação por responsável identificado; avaliar com Gemini real e modelo fixado; guardar relatório com versão do prompt, hash do corpus, resultados, falhas e aprovação. O bloqueio de produção só deve ser removido em alteração posterior que registre essa evidência.

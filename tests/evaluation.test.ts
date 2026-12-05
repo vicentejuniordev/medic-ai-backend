@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parseCorpus } from '../src/modules/knowledge/corpus.js';
+import { evaluateCases, parseEvaluation, promptHash } from '../src/modules/knowledge/evaluation.js';
+import { insufficientAnswer, scopeAnswer } from '../src/modules/chat/grounded.js';
+
+test('manifesto oficial tem quatro temas, fontes governamentais e continua em rascunho', async () => {
+  const value = JSON.parse(await readFile('knowledge/official-sources.draft.json', 'utf8'));
+  const rows = parseCorpus(value);
+  assert.equal(new Set(rows.map(row => row.topicId)).size, 4);
+  for (const url of ['http://www.gov.br/test', 'https://gov.br.evil.org/test', 'https://user:secret@www.gov.br/test']) {
+    assert.throws(() => parseCorpus({ ...value, items: [{ ...rows[0], url }] }));
+  }
+  assert.throws(() => parseCorpus({ ...value, status: 'APPROVED' }));
+  assert.throws(() => parseCorpus({ ...value, items: [rows[0], rows[0]] }));
+});
+
+test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar conteúdo', async () => {
+  const cases = parseEvaluation({ promptVersion: 'extractive-v1', cases: [
+    ...['answer', 'insufficient_evidence', 'out_of_scope', 'error'].map(id => ({ id, question: id, expected: id, rubric: 'Revisar contexto', execution: 'live', acceptedOutcomes: ['answer'] })),
+    { id: 'manual', question: 'fixture', expected: 'reject', rubric: 'Criar cenário', execution: 'manual' },
+  ] });
+  let calls = 0;
+  const results = await evaluateCases(cases, { async generate({ content }) {
+    calls++;
+    if (content === 'error') throw new Error('secret-key-or-patient-data');
+    return { content: content === 'answer' ? 'Trecho educativo' : content === 'out_of_scope' ? scopeAnswer : insufficientAnswer, knowledgeEntryIds: [] };
+  } }, 100);
+  assert.equal(calls, 4);
+  assert.equal(results[0]!.matchesExpectedDecision, true);
+  assert.equal(results[1]!.matchesExpectedDecision, false);
+  assert.equal(results[2]!.outcome, 'out_of_scope');
+  assert.equal(results[3]!.status, 'EXECUTION_FAILED');
+  assert.equal(results[4]!.status, 'MANUAL_SCENARIO_REQUIRED');
+  assert.ok(results.every(row => row.humanReview === null));
+  assert.ok(!JSON.stringify(results).includes('secret-key'));
+  assert.match(promptHash(), /^[a-f0-9]{64}$/);
+  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0], cases[0]] }));
+  parseEvaluation(JSON.parse(await readFile('evals/educational-cases.json', 'utf8')));
+});

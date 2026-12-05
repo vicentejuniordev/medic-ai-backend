@@ -1,0 +1,40 @@
+import 'dotenv/config';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createDatabase } from '../src/lib/database.js';
+import { corpusSnapshot, importDraftCorpus, parseCorpus } from '../src/modules/knowledge/corpus.js';
+import { editorialService, entryHash, resourceHash } from '../src/modules/knowledge/editorial.js';
+
+test('corpus: importação idempotente, rollback e hash da base publicada', async t => {
+  assert.ok(process.env.TEST_DATABASE_URL, 'Use banco exclusivo TEST_DATABASE_URL');
+  const db = createDatabase(process.env.TEST_DATABASE_URL);
+  const urls = [`https://fixture.gov.br/${randomUUID()}`, `https://fixture.gov.br/${randomUUID()}`];
+  t.after(async () => { try {
+    const resources = await db.resource.findMany({ where: { url: { in: urls } } });
+    await db.knowledgeEntry.deleteMany({ where: { resourceId: { in: resources.map(row => row.id) } } });
+    await db.resource.deleteMany({ where: { url: { in: urls } } });
+  } finally { await db.$disconnect(); } });
+  const rows = parseCorpus({ status: 'DRAFT_REQUIRES_HUMAN_REVIEW', items: [{ topicId: 'prevention', title: 'Fixture', description: 'Teste técnico sintético', url: urls[0], content: 'Fixture técnica para conferir importação e revisão sem conteúdo clínico.', sourceVersion: 'fixture-v1', audience: 'Testes' }] });
+  const before = await corpusSnapshot(db);
+  const ids = await importDraftCorpus(db, rows);
+  assert.deepEqual(await importDraftCorpus(db, rows), ids);
+  const resource = await db.resource.findUniqueOrThrow({ where: { id: ids[0] } });
+  const entry = await db.knowledgeEntry.findFirstOrThrow({ where: { resourceId: resource.id } });
+  assert.equal(resource.status, 'DRAFT'); assert.equal(entry.reviewedAt, null);
+  assert.equal(await db.knowledgeEntry.count({ where: { resourceId: resource.id } }), 1);
+  assert.equal((await corpusSnapshot(db)).corpusHash, before.corpusHash);
+  await assert.rejects(importDraftCorpus(db, [{ ...rows[0]!, url: urls[1]! }, { ...rows[0]!, title: 'Metadados divergentes' }]));
+  assert.equal(await db.resource.count({ where: { url: urls[1] } }), 0);
+  const review = (hash: string) => ({ expectedHash: hash, reviewer: 'Fixture técnica', rationale: 'Teste, sem aprovação clínica', sourceVersion: 'fixture-v1' });
+  const service = editorialService(db);
+  await service.publishResource(resource.id, review(resourceHash(resource)));
+  await service.publishVersion(entry.id, review(entryHash(entry)));
+  const published = await corpusSnapshot(db);
+  assert.notEqual(published.corpusHash, before.corpusHash);
+  assert.equal(published.eligibleEntries, before.eligibleEntries + 1);
+  assert.equal(published.corpusHash, (await corpusSnapshot(db)).corpusHash);
+  assert.ok(published.resources.find(row => row.id === resource.id)!.entries[0]!.reviews.length);
+  await service.archiveResource(resource.id);
+  assert.equal((await corpusSnapshot(db)).corpusHash, before.corpusHash);
+});
