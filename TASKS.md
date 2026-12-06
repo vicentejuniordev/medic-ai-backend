@@ -85,6 +85,12 @@ B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (front
 
 ## Registro de validação
 
+### Correção em 05/12/2026 — função HTTP serverless explícita
+
+- O usuário confirmou o commit `9b97a78` como Current/Production, mas o domínio continuou retornando 500 e os logs recebidos ainda apontavam `src/app.js`. A causa do artefato remoto não pôde ser inspecionada sem acesso aos logs/build privados completos.
+- `src/app.ts` passou a ser a entrada real, com importação direta de Fastify, instância pronta e função HTTP default que repassa request/response ao servidor interno. Não abre listener; `src/server.ts` reutiliza a mesma instância e abre porta somente no modo standalone. Factory permanece em `src/build-app.ts`.
+- Adicionado teste de regressão com ambiente controlado: default export deve ser função, liveness deve responder sem banco disponível e nenhuma porta deve ser aberta durante a importação/injeção. Typecheck, build e 17 testes unitários/HTTP aprovados; módulo compilado também verificado por `http.createServer(handler)` com liveness 200 e listener interno fechado.
+
 ### Correção em 05/12/2026 — importação direta do framework
 
 - Após remover o padrão `functions`, o build real informou `No entrypoint found which imports fastify`. `src/server.ts` agora importa e instancia Fastify diretamente; `httpServerOptions` compartilha as opções com os testes e `buildApp` aceita a instância para registrar plugins/rotas sem criar outro servidor.
