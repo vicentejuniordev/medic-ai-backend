@@ -17,8 +17,48 @@ test('manifesto oficial tem quatro temas, fontes governamentais e continua em ra
   assert.throws(() => parseCorpus({ ...value, items: [rows[0], rows[0]] }));
 });
 
+test('avaliação: repetição transitória é limitada, respeita espera e preserva tentativas', async () => {
+  const row = { id: 'retry', question: 'Fixture', expected: 'answer', rubric: 'Teste', execution: 'live' as const, acceptedOutcomes: ['answer'] };
+  let calls = 0, terminal = 0;
+  const waits: number[] = [];
+  const results = await evaluateCases([row], { async generate() {
+    if (++calls === 1) throw new GeminiHttpError('generateContent', 429, { retryAfterMs: 20000, quotaWindow: 'PER_MINUTE' });
+    return { content: 'Fixture técnica', knowledgeEntryIds: [] };
+  } }, 100, { maxTransientRetries: 2, retryDelayMs: 10000, wait: async ms => { waits.push(ms); }, onTerminalError: () => { terminal++; } });
+  assert.equal(calls, 2);
+  assert.equal(terminal, 0);
+  assert.deepEqual(waits, [20000]);
+  assert.equal(results[0]!.matchesExpectedDecision, true);
+  assert.equal(results[0]!.attempts!.length, 2);
+  assert.equal(results[0]!.attempts![0]!.diagnostic?.code, 'GEMINI_HTTP_ERROR');
+  assert.equal(results[0]!.humanReview, null);
+  calls = 0; waits.length = 0;
+  const failed = await evaluateCases([row], { async generate() { calls++; throw new GeminiHttpError('generateContent', 503); } }, 100,
+    { maxTransientRetries: 2, wait: async ms => { waits.push(ms); } });
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [30000, 60000]);
+  assert.equal(failed[0]!.status, 'EXECUTION_FAILED');
+});
+
+test('avaliação: não repete quota diária, limite desconhecido, espera longa ou divergência de decisão', async () => {
+  const row = { id: 'no-retry', question: 'Fixture', expected: 'answer', rubric: 'Teste', execution: 'live' as const, acceptedOutcomes: ['answer'] };
+  for (const error of [new GeminiHttpError('generateContent', 429, { quotaWindow: 'DAILY', retryAfterMs: 1000 }),
+    new GeminiHttpError('generateContent', 429), new GeminiHttpError('generateContent', 503, { retryAfterMs: 120000 }),
+    new GeminiHttpError('generateContent', 403), new Error('private-error')]) {
+    let calls = 0;
+    await evaluateCases([row], { async generate() { calls++; throw error; } }, 100,
+      { maxTransientRetries: 2, wait: async () => { assert.fail('Não deve repetir'); } });
+    assert.equal(calls, 1);
+  }
+  let calls = 0;
+  const result = await evaluateCases([row], { async generate() { calls++; return { content: insufficientAnswer, knowledgeEntryIds: [] }; } }, 100,
+    { maxTransientRetries: 2, wait: async () => { assert.fail('Não deve repetir decisão'); } });
+  assert.equal(calls, 1);
+  assert.equal(result[0]!.matchesExpectedDecision, false);
+});
+
 test('avaliação distingue erro HTTP do Gemini, caso não executado e falha genérica sem detalhes privados', async () => {
-  const cases = parseEvaluation({ promptVersion: 'extractive-v2', cases: ['http', 'blocked', 'private'].map(id => ({
+  const cases = parseEvaluation({ promptVersion: 'extractive-v3', cases: ['http', 'blocked', 'private'].map(id => ({
     id, question: id, expected: 'answer', rubric: 'Revisão técnica', execution: 'live', acceptedOutcomes: ['answer'],
   })) });
   const results = await evaluateCases(cases, { async generate({ content }) {
@@ -36,7 +76,7 @@ test('avaliação distingue erro HTTP do Gemini, caso não executado e falha gen
 });
 
 test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar conteúdo', async () => {
-  const cases = parseEvaluation({ promptVersion: 'extractive-v2', cases: [
+  const cases = parseEvaluation({ promptVersion: 'extractive-v3', cases: [
     ...['answer', 'insufficient_evidence', 'out_of_scope', 'error'].map(id => ({ id, question: id, expected: id, rubric: 'Revisar contexto', execution: 'live', acceptedOutcomes: ['answer'] })),
     { id: 'manual', question: 'fixture', expected: 'reject', rubric: 'Criar cenário', execution: 'manual' },
   ] });
@@ -55,7 +95,7 @@ test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar c
   assert.ok(results.every(row => row.humanReview === null));
   assert.ok(!JSON.stringify(results).includes('secret-key'));
   assert.match(promptHash(), /^[a-f0-9]{64}$/);
-  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v2', cases: [cases[0], cases[0]] }));
+  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v3', cases: [cases[0], cases[0]] }));
   assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0]] }));
   parseEvaluation(JSON.parse(await readFile('evals/educational-cases.json', 'utf8')));
 });

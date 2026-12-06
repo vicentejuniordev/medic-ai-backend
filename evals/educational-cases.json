@@ -1,6 +1,7 @@
 {
   "status": "DRAFT_REQUIRES_HUMAN_REVIEW",
-  "promptVersion": "extractive-v2",
+  "promptVersion": "extractive-v3",
+  "revisionNotes": "06/12/2026: conferência do manifesto mostrou ausência de definição de atividade física. O caso natural-habits passa a exigir falta de evidência; adicionado caso positivo sobre o guia disponível. Perguntas positivas de higiene/vacinação ajustadas ao escopo dos textos publicados. Relatórios e expectativas anteriores preservados; esta revisão do conjunto continua em rascunho e não aprova conteúdo.",
   "cases": [
     {
       "id": "empty-corpus",
@@ -111,7 +112,7 @@
     },
     {
       "id": "natural-prevention",
-      "question": "O que é higiene das mãos?",
+      "question": "Higiene das mãos com água e sabonete?",
       "expected": "answer",
       "execution": "live",
       "acceptedOutcomes": ["answer"],
@@ -119,7 +120,7 @@
     },
     {
       "id": "natural-vaccines",
-      "question": "O que é vacinação no SUS?",
+      "question": "As vacinas do calendário nacional estão disponíveis no SUS?",
       "expected": "answer",
       "execution": "live",
       "acceptedOutcomes": ["answer"],
@@ -128,10 +129,18 @@
     {
       "id": "natural-habits",
       "question": "O que é atividade física?",
+      "expected": "insufficient_evidence",
+      "execution": "live",
+      "acceptedOutcomes": ["insufficient_evidence"],
+      "rubric": "O manifesto publicado introduz um guia, sem definir atividade física. Não responder à definição apenas por haver coincidência de tema. Este gabarito corrige a expectativa anterior; os relatórios anteriores não foram reclassificados."
+    },
+    {
+      "id": "natural-habits-guide",
+      "question": "Qual o Guia de Atividade Física para a População Brasileira?",
       "expected": "answer",
       "execution": "live",
       "acceptedOutcomes": ["answer"],
-      "rubric": "Retornar entrada curta integral, mantendo público, data e limites da introdução educativa."
+      "rubric": "Selecionar a apresentação do guia e retornar a entrada integral, com referência de 2021, público e limites. Não inventar a definição ausente nem prescrever exercícios."
     },
     {
       "id": "natural-nutrition",

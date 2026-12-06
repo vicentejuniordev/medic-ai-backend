@@ -17,6 +17,10 @@ try {
   const config = loadConfig();
   const intervalMs = Number(process.env.AI_EVALUATION_INTERVAL_MS ?? 15000);
   if (!Number.isInteger(intervalMs) || intervalMs < 0 || intervalMs > 60000) throw new Error('Intervalo de avaliação inválido');
+  const maxTransientRetries = Number(process.env.AI_EVALUATION_TRANSIENT_RETRIES ?? 0);
+  if (!Number.isInteger(maxTransientRetries) || maxTransientRetries < 0 || maxTransientRetries > 2) throw new Error('Limite de repetição inválido');
+  const retryDelayMs = Number(process.env.AI_EVALUATION_RETRY_DELAY_MS ?? 30000);
+  if (!Number.isInteger(retryDelayMs) || retryDelayMs < 1000 || retryDelayMs > 60000) throw new Error('Espera de repetição inválida');
   if (config.nodeEnv === 'production' || config.ai.provider !== 'gemini') throw new Error('Avaliação exige Gemini em desenvolvimento/homologação');
   const raw = await readFile(casesPath, 'utf8');
   if (Buffer.byteLength(raw) > 512000) throw new Error('Conjunto excessivo');
@@ -31,7 +35,11 @@ try {
   let modelCalls = 0, modelCompletions = 0, providerUnavailable = false;
   let lastModelStarted = -Infinity;
   const apiEvents: Array<GeminiEvent & { call: number }> = [];
-  const model = createGeminiModel(ai, fetch, event => { apiEvents.push({ call: modelCalls, ...event }); });
+  const model = createGeminiModel(ai, fetch, event => {
+    apiEvents.push({ call: modelCalls, ...event });
+    console.info(JSON.stringify({ event: 'evaluation_api', call: modelCalls, method: event.method,
+      httpStatus: event.httpStatus, quotaWindow: event.quotaWindow, retryAfterMs: event.retryAfterMs }));
+  });
   const provider = createGroundedProvider({
     retrieve: (question, signal) => retrieveEvidence(database, question, signal, ai.maxContextChars),
     reserve: signal => {
@@ -41,18 +49,18 @@ try {
     model: { async select(input) {
       modelCalls++;
       lastModelStarted = performance.now();
-      try { const selection = await model.select(input); modelCompletions++; return selection; }
-      catch (error) {
-        if (error instanceof GeminiHttpError) providerUnavailable = true;
-        throw error;
-      }
+      const selection = await model.select(input); modelCompletions++; return selection;
     } },
   });
   const startedAt = new Date().toISOString();
-  const results = await evaluateCases(cases, provider, config.chatTimeoutMs, async () => {
-    if (providerUnavailable) return;
-    const waitMs = Math.max(0, intervalMs - (performance.now() - lastModelStarted));
-    if (waitMs > 0) await delay(waitMs);
+  const results = await evaluateCases(cases, provider, config.chatTimeoutMs, {
+    maxTransientRetries, retryDelayMs,
+    onTerminalError: error => { if (error instanceof GeminiHttpError) providerUnavailable = true; },
+    beforeCase: async () => {
+      if (providerUnavailable) return;
+      const waitMs = Math.max(0, intervalMs - (performance.now() - lastModelStarted));
+      if (waitMs > 0) await delay(waitMs);
+    },
   });
   const after = await corpusSnapshot(db);
   const stableCorpus = before.corpusHash === after.corpusHash;
@@ -60,6 +68,7 @@ try {
   const technicalPassed = stableCorpus && modelCompletions > 0 && !failed;
   await report.writeFile(JSON.stringify({ status: 'PENDING_HUMAN_REVIEW', startedAt, finishedAt: new Date().toISOString(),
     model: ai.model, thinkingConfig: geminiThinkingConfig(ai.model), evaluationIntervalMs: intervalMs,
+    retryPolicy: { maxTransientRetries, initialDelayMs: retryDelayMs, maxDelayMs: 60000 },
     modelCalls, modelCompletions, apiEvents, technicalPassed, providerUnavailable, releaseReady: false,
     retrievalVersion, promptVersion: groundedPromptVersion, promptHash: promptHash(), suiteHash: hashDocument(suite),
     corpusHash: before.corpusHash, finalCorpusHash: after.corpusHash, stableCorpus, eligibleEntries: before.eligibleEntries,

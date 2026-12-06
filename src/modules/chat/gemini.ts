@@ -1,17 +1,16 @@
 import type { GroundedModel } from './grounded.js';
 import { groundedInstructions } from './grounded.js';
+import { GeminiHttpError, geminiRetryHints, type GeminiRetryHints } from './gemini-errors.js';
+export { GeminiHttpError } from './gemini-errors.js';
 export type GeminiOptions = { apiKey: string; model: string; maxInputTokens: number; maxOutputTokens: number };
 type GeminiMethod = 'countTokens' | 'generateContent';
-export class GeminiHttpError extends Error {
-  constructor(readonly method: GeminiMethod, readonly status: number) { super('Gemini HTTP request failed'); }
-}
 export class GeminiProtocolError extends Error {
   constructor(readonly code: 'UNEXPECTED_PART' | 'INCOMPLETE_RESPONSE' | 'INVALID_JSON' | 'INPUT_TOKEN_LIMIT') { super('Invalid Gemini response'); }
 }
 export const geminiThinkingConfig = (model: string) => /^gemini-(3|4)[.-]/.test(model)
   ? { thinkingLevel: 'LOW' as const, includeThoughts: false }
   : { thinkingBudget: 0, includeThoughts: false };
-export type GeminiEvent = { method: GeminiMethod; httpStatus: number; elapsedMs: number;
+export type GeminiEvent = GeminiRetryHints & { method: GeminiMethod; httpStatus: number; elapsedMs: number;
   inputTokens?: number; modelVersion?: string; usage?: { promptTokens?: number; outputTokens?: number; thinkingTokens?: number; totalTokens?: number } };
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const selectionSchema = {
@@ -35,7 +34,11 @@ export function createGeminiModel(options: GeminiOptions, fetcher: typeof fetch 
     const started = performance.now();
     const response = await fetcher(`${endpoint}:${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': options.apiKey }, body: JSON.stringify(body), signal, redirect: 'error' });
     const event: GeminiEvent = { method, httpStatus: response.status, elapsedMs: Math.round(performance.now() - started) };
-    if (!response.ok) { observe?.(event); await response.body?.cancel(); throw new GeminiHttpError(method, response.status); }
+    if (!response.ok) {
+      const hints = await geminiRetryHints(response, signal);
+      observe?.({ ...event, ...hints });
+      throw new GeminiHttpError(method, response.status, hints);
+    }
     if (!response.body) throw new Error('Missing Gemini body');
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = []; let size = 0;
