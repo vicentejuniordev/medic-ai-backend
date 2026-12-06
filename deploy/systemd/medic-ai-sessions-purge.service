@@ -1,0 +1,22 @@
+[Unit]
+Description=Remove expired Medic AI sessions and their history
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=medic-ai
+Group=medic-ai
+WorkingDirectory=/opt/medic-ai-backend
+EnvironmentFile=/etc/medic-ai/backend.env
+Environment=NODE_ENV=production
+Environment=DATABASE_POOL_MAX=1
+ExecStart=/usr/bin/env NODE_ENV=production DATABASE_POOL_MAX=1 /usr/bin/node /opt/medic-ai-backend/dist/modules/history/purge.js
+TimeoutStartSec=15min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StandardOutput=journal
+StandardError=journal

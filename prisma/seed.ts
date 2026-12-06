@@ -2,7 +2,8 @@ import 'dotenv/config';
 import { createDatabase } from '../src/lib/database.js';
 import { loadConfig } from '../src/config/env.js';
 
-const database = createDatabase(loadConfig().databaseUrl);
+const config = loadConfig();
+const database = createDatabase(config.databaseUrl, config.databasePoolMax);
 const topics = [
   { id: 'prevention', title: 'Prevenção de doenças', description: 'Pequenos cuidados, mais proteção.', question: 'Como posso prevenir doenças no dia a dia?', icon: 'shield', color: 'blue', sortOrder: 0 },
   { id: 'vaccines', title: 'Vacinação', description: 'Informação que ajuda a proteger.', question: 'Como saber se minhas vacinas estão em dia?', icon: 'syringe', color: 'violet', sortOrder: 1 },

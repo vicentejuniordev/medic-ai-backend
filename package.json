@@ -4,7 +4,7 @@
   "description": "API do assistente educativo Medic AI",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc -p tsconfig.json",
+    "build": "node scripts/clean-dist.mjs && prisma generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json && tsc --noEmit --module nodenext --target es2023 --strict --skipLibCheck tests/*.ts prisma/seed.ts prisma.config.ts",
     "test": "tsx --test tests/*.test.ts",

@@ -10,6 +10,8 @@ import rateLimit from '@fastify/rate-limit';
 import { registerLibrary } from './modules/library/routes.js';
 import { registerOpenApi } from './lib/openapi.js';
 import { HttpError } from './lib/http-error.js';
+import { postgresRateLimitStore, vercelClientAddress } from './lib/rate-limit.js';
+import { registerPurgeCron } from './modules/history/cron.js';
 import { registerHistory } from './modules/history/routes.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import type { Config } from './config/env.js';
@@ -27,7 +29,10 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
   await registerOpenApi(app, config);
   await app.register(cors, { origin: config.frontendOrigin, credentials: true });
   await app.register(helmet);
-  await app.register(rateLimit, { max: 60, timeWindow: '1 minute' });
+  if (config.vercel && (!dependencies.database || !config.cronSecret)) throw new Error('Vercel exige banco e segredo para limites compartilhados');
+  await app.register(rateLimit, { max: 60, timeWindow: '1 minute', skipOnError: false,
+    ...(config.vercel ? { store: postgresRateLimitStore(dependencies.database!, config.cronSecret!), keyGenerator: vercelClientAddress } : {}),
+  });
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ requestId: request.id, method: request.method, route: request.routeOptions.url,
@@ -49,8 +54,8 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
       chatMode: { type: 'string', enum: ['demonstration', 'grounded-experimental'] },
     },
   } } } }, async () => ({ chatMode: config.ai.provider === 'gemini' ? 'grounded-experimental' : 'demonstration' }));
-  app.get('/api/v1/health/live', { schema: { response: { 200: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ok'] } } } } } }, async () => ({ status: 'ok' }));
-  app.get('/api/v1/health/ready', { schema: { response: {
+  app.get('/api/v1/health/live', { config: { rateLimit: false }, schema: { response: { 200: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ok'] } } } } } }, async () => ({ status: 'ok' }));
+  app.get('/api/v1/health/ready', { config: { rateLimit: false }, schema: { response: {
     200: { type: 'object', required: ['status', 'database'], properties: { status: { type: 'string', enum: ['ok'] }, database: { type: 'string', enum: ['up'] } } },
     503: { type: 'object', required: ['status', 'database'], properties: { status: { type: 'string', enum: ['unavailable'] }, database: { type: 'string', enum: ['down'] } } },
   } } }, async (_request, reply) => {
@@ -63,6 +68,7 @@ export async function buildApp(config: Config, dependencies: Dependencies) {
   });
   if (dependencies.database) {
     const db = dependencies.database;
+    if (config.vercel && config.cronSecret) registerPurgeCron(app, db, config.cronSecret);
     const ai = config.ai;
     const provider = dependencies.answerProvider ?? (ai.provider === 'gemini' ? createGroundedProvider({
       retrieve: (question, signal) => retrieveEvidence(db, question, signal, ai.maxContextChars),

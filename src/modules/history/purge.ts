@@ -4,7 +4,8 @@ import { loadConfig } from '../../config/env.js';
 import { createDatabase } from '../../lib/database.js';
 
 // Run periodically in a single scheduler. Small batches bound transaction size and locks.
-const db = createDatabase(loadConfig().databaseUrl);
+const config = loadConfig();
+const db = createDatabase(config.databaseUrl, config.databasePoolMax);
 try {
   const deleted = await purgeExpiredSessions(db);
   console.info(JSON.stringify({ event: 'expired_sessions_purged', deleted }));

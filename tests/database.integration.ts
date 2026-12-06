@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createDatabase } from '../src/lib/database.js';
-import { buildApp } from '../src/app.js';
+import { buildApp } from '../src/build-app.js';
 import { loadConfig } from '../src/config/env.js';
 
 test('PostgreSQL: readiness, seed, idempotência e exclusão em cascata', async t => {

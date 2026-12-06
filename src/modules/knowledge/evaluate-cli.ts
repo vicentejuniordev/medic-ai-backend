@@ -19,7 +19,7 @@ try {
   if (Buffer.byteLength(raw) > 512000) throw new Error('Conjunto excessivo');
   const suite: unknown = JSON.parse(raw);
   const cases = parseEvaluation(suite);
-  db = createDatabase(config.databaseUrl);
+  db = createDatabase(config.databaseUrl, config.databasePoolMax);
   const database = db, ai = config.ai;
   const before = await corpusSnapshot(db);
   if (!before.eligibleEntries) throw new Error('Publique a base após revisão antes de avaliar o modelo');

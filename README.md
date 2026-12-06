@@ -10,6 +10,8 @@ Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, 
 
 ## Executar localmente
 
+Deploy escolhido: frontend e backend na Vercel, PostgreSQL 18 no Neon. Configuração, migrations, cookies via rewrite, rate limit compartilhado e cron estão em [docs/VERCEL_NEON.md](docs/VERCEL_NEON.md). A implantação nas contas ainda precisa ser executada e validada.
+
 Requisitos: Node.js 24 e Docker Compose (ou PostgreSQL existente).
 
 ```bash
@@ -32,6 +34,8 @@ curl http://127.0.0.1:3333/api/v1/health/ready
 
 Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retorna 503 quando o banco está indisponível. A conexão tem timeout e o pool é encerrado junto com a API.
 
+`DATABASE_POOL_MAX` configura o máximo de conexões por processo (1–100, padrão 10). API e CLIs possuem pools separados. Os modelos de serviço da API, timer horário de expurgo e instruções de configuração privada estão em [docs/OPERATIONS.md](docs/OPERATIONS.md). São preparação para hospedagem em instância única; ainda exigem instalação e validação no host de destino.
+
 ## Comandos
 
 | Comando | Uso |
@@ -53,14 +57,14 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 | `npm run db:deploy` | Aplicar migrations existentes |
 | `npm run db:seed` | Inserir temas e referências sem sobrescrever conteúdo existente |
 
-O Prisma CLI exige `DATABASE_URL` também durante generate/build; `.env` é carregado automaticamente. Nunca use `db:migrate` ou reset no banco de produção.
+O runtime exige `DATABASE_URL`. O Prisma CLI usa `DIRECT_URL`, depois `DATABASE_URL_UNPOOLED`, depois `DATABASE_URL`; `.env` é carregado automaticamente. Generate/build não se conectam ao banco. Nunca use `db:migrate` ou reset no banco de produção.
 
 ## Testes com banco
 
 Prepare um banco exclusivo para testes, vazio, e execute:
 
 ```bash
-DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy
+DIRECT_URL="$TEST_DATABASE_URL" DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:seed
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:seed
 npm run test:integration
@@ -74,7 +78,7 @@ Prisma CLI, Client e adapter usam a mesma versão fixa. O override de `effect` e
 
 ## Limites desta entrega
 
-Rate limit em memória por processo: antes de múltiplas réplicas, adotar armazenamento compartilhado. Não há login de usuário. O provedor padrão é demonstrativo; Gemini é experimental e bloqueado em produção até concluir a avaliação. A API permite criar conversas, enviar mensagens e consultar histórico; o provedor retorna demonstração de escopo, sem conteúdo clínico ou IA. Antes da publicação, aprovar retenção/textos de privacidade, agendar expurgo e definir retenção de backups.
+Rate limit em memória por processo no runtime local/VPS; na Vercel, usa contadores atômicos compartilhados no PostgreSQL. Não há login de usuário. O provedor padrão é demonstrativo; Gemini é experimental e bloqueado em produção até concluir a avaliação. A API permite criar conversas, enviar mensagens e consultar histórico; o provedor retorna demonstração de escopo, sem conteúdo clínico ou IA. Antes da publicação, aprovar retenção/textos de privacidade, validar o expurgo agendado e definir retenção de backups.
 
 ## Sessões e histórico
 
@@ -96,7 +100,7 @@ No frontend, use `fetch(url, { credentials: 'include' })` e `Content-Type: appli
 
 Desenvolvimento: use `http://localhost:5173` no frontend e `http://localhost:3333` na API (mesmo hostname). Produção: HTTPS, frontend e API no mesmo site, preferencialmente por proxy em um domínio. Sites distintos não são suportados por esta configuração. O cookie de produção usa o prefixo `__Host-`, Secure, HttpOnly e SameSite=Lax.
 
-`SESSION_TTL_DAYS` aceita 1–30, padrão 30; a expiração é fixa e não altera sessões já existentes ao mudar a variável. Acesso a sessões expiradas é bloqueado imediatamente. Após build, agende `npm run sessions:purge` em um único scheduler (por exemplo, a cada hora); o comando remove sessões expiradas e seu histórico em lotes. A implantação ainda precisa definir esse agendamento e a retenção dos backups.
+`SESSION_TTL_DAYS` aceita 1–30, padrão 30; a expiração é fixa e não altera sessões já existentes ao mudar a variável. Acesso a sessões expiradas é bloqueado imediatamente. Após build, agende `npm run sessions:purge` em um único scheduler; o comando remove sessões expiradas e seu histórico em lotes. O timer em `deploy/systemd` fornece agendamento horário com recuperação após inatividade, para instalar em um único host. Sua ativação e a retenção dos backups ainda precisam ser validadas na implantação.
 
 ## Temas, biblioteca e OpenAPI
 

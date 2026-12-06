@@ -81,7 +81,33 @@ Para fechar B34: responsável habilitado precisa conferir os resumos e fontes, r
 - [ ] B40 — Validar backup/restauração, migrations e rollback em homologação.
 - [ ] B41 — Validar observabilidade, privacidade e teste de ponta a ponta antes de publicação.
 
+B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (frontend/backend) e Neon PostgreSQL 18. Entrada/configuração Vercel, pool configurável, rate limit compartilhado PostgreSQL e cron diário autenticado preparados; guia em `docs/VERCEL_NEON.md`. As unidades systemd permanecem como alternativa para VPS. Publicação nas contas, URLs reais, TLS, segredos e execução observada do cron continuam pendentes. Nenhum serviço foi instalado ou reiniciado no ambiente do usuário.
+
 ## Registro de validação
+
+### Correção em 05/12/2026 — entrada detectada pela Vercel
+
+- Logs reais do deploy apontaram `Invalid export found in module /var/task/src/app.js`: a autodetecção selecionou a factory testável, que não exportava handler/servidor default. A entrada na raiz usada na preparação local não evitou essa seleção.
+- Factory renomeada para `src/build-app.ts`, imports atualizados e entrada única em `src/server.ts`, com default export do servidor HTTP Node. Removido o wrapper da raiz; configuração de duração agora aponta para `src/server.ts`.
+- Build limpa `dist` antes de gerar/compilar, evitando manter `app.js` antigo após a renomeação. Typecheck, build e 16 testes unitários/HTTP aprovados. Importação do módulo compilado confirmou default export como `http.Server`, liveness HTTP 200 e ausência de `src/app.ts`/`dist/app.js`, sem banco real. Validação do redeploy efetivo ainda depende de publicar a revisão corrigida na Vercel.
+
+### Continuação em 05/12/2026 — adaptação Vercel/Neon
+
+- `server.ts` explícito na raiz, preset Fastify em `vercel.json`, Node 24 e função de até 60 segundos. Runtime mantém `DATABASE_URL` com pooling; Prisma CLI prioriza `DIRECT_URL`/`DATABASE_URL_UNPOOLED` para migrations. Build não aplica migrations.
+- Sexta migration cria buckets de rate limit compartilhados: janela de um minuto, incremento atômico, chave HMAC sem IP bruto e 503 em falha de armazenamento. Ativado somente no runtime Vercel, confiando no header de IP controlado pela plataforma; modo VPS/local permanece em memória. Health checks independem do contador.
+- Cron diário 06:00 UTC, autenticado por `CRON_SECRET`, trava transacional para múltiplas instâncias e limite de 2.500 sessões por execução. Resposta indica backlog por `hasMore`; limpeza dos buckets expirados na mesma transação. Timer VPS não deve ser usado simultaneamente.
+- Template de rewrite do frontend Vite em `deploy/vercel/frontend.vercel.json`; URL real do backend ainda pendente. Frontend deve consumir `/api` pela própria origem. O repositório vizinho não foi modificado.
+- Schema válido, typecheck/build e 16 testes unitários/HTTP aprovados. 24 testes de integração aprovados no PostgreSQL 18 isolado: concorrência entre duas instâncias, limite compartilhado, reinício de janela, cron, autorização, trava e preservação de sessões válidas.
+- Seis migrations aplicadas em banco vazio e atualização da base temporária com cinco migrations; seed repetido. Entry point da raiz executado por HTTP real em porta isolada: live/ready/capabilities 200, cron sem segredo 401, cron autorizado 200, sessão 201 com cookie de produção seguro/HttpOnly. Isso não equivale a deploy efetivamente testado na Vercel/Neon.
+- Publicação depende da conexão às contas e seleção/criação dos projetos. Não houve acesso às contas Vercel/Neon, publicação, alteração de DNS ou banco remoto, nem custo de provisionamento nesta etapa.
+
+### Continuação em 05/12/2026 — preparação operacional B38/B39
+
+- `DATABASE_POOL_MAX` validado entre 1 e 100, padrão 10, aplicado à API, seed e CLIs. Pool 1 testado com quatro consultas concorrentes no PostgreSQL, usando uma única conexão física.
+- Modelos systemd com usuário dedicado, ambiente privado, restrições de filesystem/privilégios, reinício da API e timer de expurgo horário persistente. O comando do timer fixa pool 1; nenhuma unidade foi instalada ou ativada no host do usuário.
+- `systemd-analyze verify` aprovou as três unidades; calendário `hourly` validado. O caminho `/usr/bin/node` deve ser adaptado ao host antes de instalar. A validação sintática não comprova execução no host de destino.
+- Typecheck/build, 15 testes unitários/HTTP e 22 de integração aprovados em PostgreSQL 18 isolado. Expurgo validado com 501 sessões expiradas, atravessando o lote de 500, exclusão do histórico em cascata, preservação de sessão válida e nova execução sem exclusões.
+- Runbook em `docs/OPERATIONS.md` registra preparação do runtime/segredos, orçamento de conexões, topologia HTTPS, limitações de proxy/rate limit, instalação, monitoramento e pendências de backup/homologação. Sem mudanças de dependências ou migrations.
 
 ### Continuação em 05/12/2026 — preparação de B34/B37
 

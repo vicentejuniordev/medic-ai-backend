@@ -6,6 +6,9 @@ export type Config = {
   host: string;
   port: number;
   databaseUrl: string;
+  databasePoolMax: number;
+  vercel: boolean;
+  cronSecret?: string;
   frontendOrigin: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 };
@@ -35,6 +38,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${key} fora dos limites`);
     return value;
   };
+  const databasePoolMax = boundedInt('DATABASE_POOL_MAX', 10, 1, 100);
+  const vercel = env.VERCEL === '1';
+  const cronSecret = env.CRON_SECRET;
+  if (vercel && (!cronSecret || !/^[A-Za-z0-9_-]{32,128}$/.test(cronSecret))) throw new Error('CRON_SECRET deve conter 32–128 caracteres alfanuméricos, _ ou - na Vercel');
   let ai: Config['ai'] = { provider: 'deterministic' };
   if (provider === 'gemini') {
     if (nodeEnv === 'production') throw new Error('Gemini ainda não liberado para produção: concluir a revisão B37');
@@ -49,5 +56,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     };
   }
   return { ai, chatTimeoutMs, sessionTtlDays, nodeEnv: nodeEnv as Config['nodeEnv'], host: env.HOST ?? '127.0.0.1', port,
-    databaseUrl: env.DATABASE_URL, frontendOrigin, logLevel: logLevel as Config['logLevel'] };
+    databaseUrl: env.DATABASE_URL, databasePoolMax, vercel, cronSecret, frontendOrigin, logLevel: logLevel as Config['logLevel'] };
 }

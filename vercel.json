@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastify",
+  "buildCommand": "npm run build",
+  "functions": {
+    "src/server.ts": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/internal/cron/sessions-purge", "schedule": "0 6 * * *" }
+  ]
+}

@@ -6,7 +6,7 @@ import { createDatabase } from '../src/lib/database.js';
 import { editorialService, resourceHash, entryHash } from '../src/modules/knowledge/editorial.js';
 import { retrieveEvidence, reserveDailyGeneration } from '../src/modules/knowledge/retrieval.js';
 import { createGroundedProvider, insufficientAnswer } from '../src/modules/chat/grounded.js';
-import { buildApp } from '../src/app.js';
+import { buildApp } from '../src/build-app.js';
 import { loadConfig } from '../src/config/env.js';
 
 async function fixture(t: TestContext) {

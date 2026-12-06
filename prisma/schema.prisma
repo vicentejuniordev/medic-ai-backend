@@ -146,3 +146,12 @@ model AiDailyUsage {
   day DateTime @id @db.Date
   attempts Int @default(0)
 }
+
+// HMAC of client address and scope; no raw IP addresses are stored.
+model RateLimitBucket {
+  key String @id @db.VarChar(64)
+  attempts Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}

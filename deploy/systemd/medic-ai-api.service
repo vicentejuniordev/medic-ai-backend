@@ -1,0 +1,30 @@
+[Unit]
+Description=Medic AI backend API
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=medic-ai
+Group=medic-ai
+WorkingDirectory=/opt/medic-ai-backend
+EnvironmentFile=/etc/medic-ai/backend.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/env NODE_ENV=production HOST=127.0.0.1 /usr/bin/node /opt/medic-ai-backend/dist/server.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

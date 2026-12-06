@@ -13,7 +13,8 @@ try {
   if (Buffer.byteLength(raw) > 32768) throw new Error('Arquivo editorial excede 32 KiB');
   const input = JSON.parse(raw);
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Comando editorial inválido');
-  db = createDatabase(loadConfig().databaseUrl);
+  const config = loadConfig();
+  db = createDatabase(config.databaseUrl, config.databasePoolMax);
   const service = editorialService(db);
   let result;
   switch (input.action) {

@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly purge of expired Medic AI sessions
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5min
+Unit=medic-ai-sessions-purge.service
+
+[Install]
+WantedBy=timers.target

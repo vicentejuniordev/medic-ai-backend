@@ -10,7 +10,7 @@ try {
   if (!path || !['import', 'export'].includes(action ?? '')) throw new Error('Use knowledge:review import corpus.json ou export arquivo.json');
   const config = loadConfig();
   if (config.nodeEnv === 'production') throw new Error('Prepare a revisão em desenvolvimento/homologação');
-  db = createDatabase(config.databaseUrl);
+  db = createDatabase(config.databaseUrl, config.databasePoolMax);
   if (action === 'import') {
     const raw = await readFile(path, 'utf8');
     if (Buffer.byteLength(raw) > 512000) throw new Error('Corpus excede 500 KiB');

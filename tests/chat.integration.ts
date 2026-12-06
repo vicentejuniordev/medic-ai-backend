@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { buildApp } from '../src/app.js';
+import { buildApp } from '../src/build-app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDatabase } from '../src/lib/database.js';
 import { demonstrationAnswer, type AnswerProvider, type ProviderAnswer } from '../src/modules/chat/provider.js';
