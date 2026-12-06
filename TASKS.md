@@ -85,6 +85,14 @@ B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (front
 
 ## Registro de validação
 
+### Implantação em 05/12/2026 — Neon inicializado e API pública validada
+
+- Conexão direta confirmada em Neon PostgreSQL 18/UTF8; schema public estava vazio. Seis migrations aplicadas com `prisma migrate deploy`, incluindo `RateLimitBucket`, resolvendo `RATE_LIMIT_UNAVAILABLE` nas rotas públicas.
+- Seed inicial executado pela conexão direta: quatro temas e três referências DRAFT, sem entradas/conteúdo publicados. Ajustados somente os prazos da transação de manutenção (`maxWait` 10 s, `timeout` 30 s), após timeout remoto com o limite padrão. Timeouts da API preservados.
+- Verificação HTTP real em `https://medic-ai-api.vercel.app`: live, ready, capabilities, topics, resources e OpenAPI com 200; readiness confirma banco disponível; quatro temas, biblioteca vazia e chat demonstration. OpenAPI 3.0.3 com nove caminhos.
+- Origem permitida confirmada para `https://medic-ai-frontend.vercel.app`; origem não autorizada não é refletida no header CORS. Cron sem Authorization retorna 401. A execução agendada/autorizada do cron e os fluxos de navegador com o frontend ainda precisam de validação.
+- Typecheck aprovado; `.env` privado corrigido/configurado localmente e confirmado como ignorado pelo Git. Nenhuma credencial incluída no commit. B34/B37, backup/restauração, revisão de privacidade e aceite final da implantação continuam pendentes.
+
 ### Correção em 05/12/2026 — FRONTEND_ORIGIN de produção
 
 - Runtime do deploy `075da2a` passou a mostrar `FRONTEND_ORIGIN deve ser uma origem HTTP válida`. Usuário confirmou `https://medic-ai-frontend.vercel.app/` como configuração.

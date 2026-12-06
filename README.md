@@ -10,7 +10,7 @@ Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, 
 
 ## Executar localmente
 
-Deploy escolhido: frontend e backend na Vercel, PostgreSQL 18 no Neon. Configuração, migrations, cookies via rewrite, rate limit compartilhado e cron estão em [docs/VERCEL_NEON.md](docs/VERCEL_NEON.md). A implantação nas contas ainda precisa ser executada e validada.
+Deploy escolhido: frontend e backend na Vercel, PostgreSQL 18 no Neon. Backend publicado em `https://medic-ai-api.vercel.app`, com migrations e seed inicial aplicados e endpoints públicos de leitura/saúde validados. Configuração, cookies via rewrite, rate limit compartilhado, cron e pendências de integração com o frontend estão em [docs/VERCEL_NEON.md](docs/VERCEL_NEON.md).
 
 Requisitos: Node.js 24 e Docker Compose (ou PostgreSQL existente).
 

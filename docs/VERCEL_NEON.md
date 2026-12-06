@@ -1,6 +1,6 @@
 # Deploy — Vercel e Neon
 
-Destino escolhido: frontend Vite e backend Fastify em dois projetos Vercel, PostgreSQL 18 no Neon. Os arquivos deste repositório preparam a implantação; não comprovam publicação nas contas. Os modelos systemd são alternativa para VPS e não devem ser ativados na Vercel.
+Destino escolhido: frontend Vite e backend Fastify em dois projetos Vercel, PostgreSQL 18 no Neon. Backend publicado em `https://medic-ai-api.vercel.app`: seis migrations aplicadas no Neon, seed inicial executado e seis endpoints públicos verificados com 200. A integração de navegador com o frontend e a execução agendada do cron ainda precisam de validação. Os modelos systemd são alternativa para VPS e não devem ser ativados na Vercel.
 
 ## Topologia
 
@@ -31,6 +31,8 @@ npm run build
 ```
 
 Esses comandos leem as conexões do ambiente privado. O seed usa `DATABASE_URL` e mantém referências em DRAFT. Não use `db:migrate`, reset ou testes de integração no banco de produção. O build da Vercel gera o client e compila, mas **não aplica migrations nem publica conteúdo**. Execute migrations de forma controlada antes de promover um deploy que dependa delas; rollback do código não desfaz migrations.
+
+Para executar o seed por conexão direta, configure `DATABASE_URL` desse processo de manutenção para a mesma URL de `DIRECT_URL`, sem colocar o segredo na linha de comando ou no Git. O seed é idempotente e usa `maxWait` de 10 segundos e transação de até 30 segundos para acomodar a conexão remota; isso não altera os timeouts da API.
 
 ## 2. Configurar o projeto backend na Vercel
 

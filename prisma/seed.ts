@@ -19,6 +19,6 @@ try {
   await database.$transaction(async tx => {
     for (const topic of topics) await tx.topic.upsert({ where: { id: topic.id }, create: topic, update: {} });
     for (const resource of resources) await tx.resource.upsert({ where: { url: resource.url }, create: resource, update: {} });
-  });
+  }, { maxWait: 10000, timeout: 30000 });
   console.info('Seed concluído: 4 temas e 3 referências (rascunhos; revisão editorial pendente).');
 } finally { await database.$disconnect(); }
