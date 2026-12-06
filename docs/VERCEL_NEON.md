@@ -34,11 +34,13 @@ Esses comandos leem as conexões do ambiente privado. O seed usa `DATABASE_URL` 
 
 ## 2. Configurar o projeto backend na Vercel
 
-Importe `vicentejuniordev/medic-ai-backend`, com raiz do projeto no repositório e runtime Node.js 24. `vercel.json` seleciona Fastify, executa `npm run build` e define função com prazo de 60 segundos. Não configure `dist` como diretório de site estático. `src/server.ts` é a única entrada detectável, inicializa o listener e exporta o servidor HTTP como default. A factory testável fica em `src/build-app.ts`, fora dos nomes de autodetecção da Vercel.
+Importe `vicentejuniordev/medic-ai-backend`, com raiz do projeto no repositório e runtime Node.js 24. `vercel.json` seleciona Fastify e executa `npm run build`. A duração da função é controlada pelo projeto Vercel: confira em Settings → Functions que o limite é de pelo menos 60 segundos para acomodar o cron. Não configure `dist` como diretório de site estático. `src/server.ts` é a única entrada detectável, inicializa o listener e exporta o servidor HTTP como default. A factory testável fica em `src/build-app.ts`, fora dos nomes de autodetecção da Vercel.
 
 Se um deploy anterior registrar `Invalid export found in module .../src/app.js`, ele selecionou a antiga factory como entrada. Publique a versão com a renomeação para `build-app.ts` e faça um novo deploy sem reutilizar o cache de build. Confira nos logs que a entrada passou a ser `src/server.ts`; não mantenha um `src/app.ts` de compatibilidade, pois ele reintroduziria a ambiguidade.
 
 O build limpa `dist` antes de compilar para remover artefatos de módulos renomeados, incluindo o antigo `dist/app.js`.
+
+Não adicione `functions: { "src/server.ts": ... }` neste projeto. Esse padrão foi rejeitado pelo build real com `[unused_function]`, pois não correspondeu a uma função reconhecida no diretório `api`. A configuração atual delega a criação da função ao preset Fastify; não é necessário criar um diretório `api` para contornar esse erro. Para duração, use a configuração do projeto conforme a [documentação da Vercel](https://vercel.com/docs/functions/configuring-functions/duration).
 
 Configure em Production (e valores isolados em Preview quando houver homologação):
 
@@ -73,7 +75,7 @@ As duas URLs precisam ser estáveis; não use o endereço de um deploy temporár
 
 O job usa trava transacional PostgreSQL para evitar duas execuções simultâneas, remove até cinco lotes de 500 sessões expiradas por chamada e limpa buckets de rate limit vencidos. O resultado `hasMore: true` indica sessões expiradas remanescentes: monitore o backlog e ajuste frequência/capacidade conforme o plano ou execute a CLI em ambiente autorizado. A expiração continua bloqueando acesso imediatamente, mas a exclusão física diária pode atrasar mais que o timer horário de VPS. Aprovar essa cadência faz parte da política de retenção.
 
-Cron tem transação com limite de 45 segundos, dentro dos 60 da função. Falha desfaz essa execução; não existe garantia de retry automático. Observe logs e status da execução real. Não ative simultaneamente cron Vercel e timer de VPS para a mesma base.
+Cron tem transação com limite de 45 segundos; confirme limite de pelo menos 60 segundos para a função no painel Vercel antes de ativá-lo. Falha desfaz essa execução; não existe garantia de retry automático. Observe logs e status da execução real. Não ative simultaneamente cron Vercel e timer de VPS para a mesma base.
 
 ## 5. Validar a implantação
 

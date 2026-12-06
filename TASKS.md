@@ -85,6 +85,11 @@ B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (front
 
 ## Registro de validação
 
+### Correção em 05/12/2026 — configuração functions da Vercel
+
+- O deploy do commit `0d86353` foi rejeitado com `[unused_function]` para `functions["src/server.ts"]`. Removido o bloco `functions`; mantidos preset Fastify, build e cron.
+- Duração delegada à configuração do projeto Vercel, com orientação para conferir pelo menos 60 segundos antes do cron (transação de até 45 segundos). Não foi criado endpoint alternativo em `api` nem alterada a entrada válida `src/server.ts`.
+
 ### Correção em 05/12/2026 — entrada detectada pela Vercel
 
 - Logs reais do deploy apontaram `Invalid export found in module /var/task/src/app.js`: a autodetecção selecionou a factory testável, que não exportava handler/servidor default. A entrada na raiz usada na preparação local não evitou essa seleção.
