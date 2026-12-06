@@ -36,7 +36,7 @@ export async function importDraftCorpus(db: PrismaClient, items: CorpusDraft[]) 
       ids.push(resource.id);
     }
     return ids;
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
 
 export async function corpusSnapshot(db: PrismaClient) {
@@ -44,7 +44,7 @@ export async function corpusSnapshot(db: PrismaClient) {
     orderBy: { id: 'asc' }, include: { reviews: { orderBy: { id: 'asc' } }, entries: {
       orderBy: { id: 'asc' }, include: { reviews: { orderBy: { id: 'asc' } } },
     } },
-  }), { isolationLevel: 'RepeatableRead' });
+  }), { isolationLevel: 'RepeatableRead', maxWait: 10000, timeout: 30000 });
   const rows = resources.map(resource => ({ ...resource, hash: resourceHash(resource), entries: resource.entries.map(entry => ({ ...entry, hash: entryHash(entry) })) }));
   const eligible = rows.filter(row => row.status === 'PUBLISHED' && row.reviewedAt).flatMap(resource => resource.entries
     .filter(entry => entry.status === 'PUBLISHED' && entry.reviewedAt && entry.content.length <= 6000 && resource.url.startsWith('https://'))
