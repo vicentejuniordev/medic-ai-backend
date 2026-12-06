@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGroundedProvider, insufficientAnswer, scopeAnswer, validateSelection, needsIndividualCare } from '../src/modules/chat/grounded.js';
 import { generateWithTimeout } from '../src/modules/chat/provider.js';
-import { createGeminiModel } from '../src/modules/chat/gemini.js';
+import { createGeminiModel, GeminiHttpError, type GeminiEvent } from '../src/modules/chat/gemini.js';
 import { loadConfig } from '../src/config/env.js';
 const entry = { id: '11111111-1111-4111-8111-111111111111', resourceId: '22222222-2222-4222-8222-222222222222', version: 1, title: 'Material sintético', url: 'https://example.org/test', content: 'Este texto sintético serve somente para testar rastreabilidade e não contém recomendações clínicas.' };
 const selection = { decision: 'answer', passages: [{ knowledgeEntryId: entry.id, quote: entry.content }] };
@@ -27,6 +27,13 @@ test('seleção aceita só trechos literais e IDs recuperados, sem campos extras
   }
   assert.equal(validateSelection({ decision: 'insufficient_evidence', passages: [] }, [entry]).content, insufficientAnswer);
   assert.equal(validateSelection({ decision: 'out_of_scope', passages: [] }, [entry]).content, scopeAnswer);
+});
+
+test('seleção preserva público, data e ressalvas de entradas curtas', () => {
+  const content = 'Texto educativo sintético para a população geral. Referência de 2026. Não avalia casos individuais.';
+  const evidence = { ...entry, content };
+  assert.throws(() => validateSelection({ decision: 'answer', passages: [{ knowledgeEntryId: entry.id, quote: 'Texto educativo sintético para a população geral.' }] }, [evidence]));
+  assert.ok(validateSelection({ decision: 'answer', passages: [{ knowledgeEntryId: entry.id, quote: content }] }, [evidence]).content.includes(content));
 });
 
 test('quota e cancelamento bloqueiam chamadas externas; timeout cobre toda a geração', async () => {
@@ -59,6 +66,51 @@ test('Gemini usa chave no header, preflight de tokens, JSON Schema e nenhum retr
   assert.equal(requests[1]!.body.generationConfig.responseJsonSchema.type, 'object');
   assert.deepEqual(requests[0]!.body.generateContentRequest, requests[1]!.body);
   assert.equal(requests[1]!.body.tools, undefined);
+});
+
+test('Gemini: telemetria contém somente status, tokens e versão, sem texto ou credenciais', async () => {
+  const events: GeminiEvent[] = [];
+  let calls = 0;
+  const model = createGeminiModel(options, async () => Response.json(++calls === 1 ? { totalTokens: 100, privateField: options.apiKey } : {
+    modelVersion: 'gemini-test-001', usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, thoughtsTokenCount: -1, totalTokenCount: 150, privateField: options.apiKey },
+    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(selection) }] } }],
+  }), event => { events.push(event); });
+  await model.select({ question: 'Pergunta privada', evidence: [entry], signal: signal() });
+  assert.equal(events.length, 2);
+  assert.equal(events[0]!.inputTokens, 100);
+  assert.equal(events[1]!.modelVersion, 'gemini-test-001');
+  assert.equal(events[1]!.usage?.totalTokens, 150);
+  assert.equal(events[1]!.usage?.thinkingTokens, undefined);
+  for (const secret of [options.apiKey, entry.content, 'Pergunta privada']) assert.ok(!JSON.stringify(events).includes(secret));
+  const unavailable = createGeminiModel(options, async () => new Response('secret-error-payload', { status: 503 }), event => { events.push(event); });
+  await assert.rejects(unavailable.select({ question: 'Teste', evidence: [entry], signal: signal() }), error => {
+    assert.ok(error instanceof GeminiHttpError);
+    assert.equal(error.method, 'countTokens');
+    assert.equal(error.status, 503);
+    assert.ok(!error.message.includes('secret-error-payload'));
+    return true;
+  });
+  assert.equal(events.at(-1)!.httpStatus, 503);
+});
+
+test('Gemini 4: usa LOW, aceita assinatura opaca e rejeita pensamento ou campos inesperados', async () => {
+  for (const part of [{ text: JSON.stringify(selection), thoughtSignature: 'opaque-signature' },
+    { text: JSON.stringify(selection), thought: false, thoughtSignature: 'opaque-signature' }]) {
+    const bodies: any[] = [];
+    const model = createGeminiModel({ ...options, model: 'gemini-4-hydrogen' }, async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Response.json(bodies.length === 1 ? { totalTokens: 100 } : { candidates: [{ finishReason: 'STOP', content: { parts: [part] } }] });
+    });
+    assert.deepEqual(await model.select({ question: 'Pergunta', evidence: [entry], signal: signal() }), selection);
+    assert.deepEqual(bodies[1].generationConfig.thinkingConfig, { thinkingLevel: 'LOW', includeThoughts: false });
+    assert.deepEqual(bodies[0].generateContentRequest, bodies[1]);
+  }
+  for (const part of [{ text: JSON.stringify(selection), thought: true }, { text: JSON.stringify(selection), thoughtSignature: 12 },
+    { text: JSON.stringify(selection), functionCall: {} }]) {
+    let calls = 0;
+    const model = createGeminiModel(options, async () => Response.json(++calls === 1 ? { totalTokens: 100 } : { candidates: [{ finishReason: 'STOP', content: { parts: [part] } }] }));
+    await assert.rejects(model.select({ question: 'Pergunta', evidence: [entry], signal: signal() }));
+  }
 });
 
 test('Gemini rejeita limite, falha HTTP, bloqueio, truncamento, JSON inválido e corpo excessivo', async () => {
