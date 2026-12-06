@@ -6,7 +6,7 @@ O plano, as decisões e os contratos estão em [IMPLEMENTACAO.md](IMPLEMENTACAO.
 
 ## Estado atual
 
-Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, proteção CSRF, histórico, biblioteca pública, OpenAPI e chat determinístico. O projeto vizinho `../medic-ai-frontend` está conectado à API, com paginação, repetição de envios, múltiplas fontes e exclusão remota. O provedor continua demonstrativo, sem IA; a entrega 7 adiciona controles editoriais, recuperação PostgreSQL e adaptador Gemini experimental. A base real e a liberação ainda dependem de revisão humana (B34/B37).
+Entregas 1–6 concluídas: fundação HTTP, persistência, sessões anônimas, proteção CSRF, histórico, biblioteca pública, OpenAPI e chat determinístico. O projeto vizinho `../medic-ai-frontend` está conectado à API, com paginação, repetição de envios, múltiplas fontes e exclusão remota. O provedor continua demonstrativo, sem IA; a entrega 7 adiciona controles editoriais, recuperação PostgreSQL e adaptador Gemini experimental. B34 está concluída para os quatro materiais da base inicial do MVP demonstrativo, com auditoria e recuperação conferidas. A avaliação e liberação do Gemini continuam pendentes em B37.
 
 ## Executar localmente
 
@@ -43,6 +43,7 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 | `npm run knowledge:manage -- arquivo.json` | Operação editorial interna, com decisão humana registrada |
 | `npm run knowledge:review -- import corpus.json` | Importar base governamental como rascunho, sem publicação |
 | `npm run knowledge:review -- export arquivo.json` | Exportar textos, hashes e auditoria para revisão privada |
+| `npm run knowledge:verify -- manifesto.json casos.json relatorio-novo.json` | Conferir publicação, hashes, auditoria e recuperação por tema, somente com leituras |
 | `npm run knowledge:evaluate -- casos.json relatorio.json --live` | Avaliar Gemini real e gerar relatório pendente de revisão |
 | `npm run sessions:purge` | Expurgar sessões expiradas após build (produção) |
 | `npm run sessions:purge:dev` | Expurgar sessões em desenvolvimento |
@@ -52,6 +53,7 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 | `npm run typecheck` | Verificar aplicação, configuração, seed e testes |
 | `npm test` | Testes HTTP com injeção e configuração |
 | `npm run test:integration` | Testar PostgreSQL isolado definido por `TEST_DATABASE_URL` |
+| `npm run check:deployment -- https://<backend> https://<frontend>` | Conferir saúde, modo do chat, temas, biblioteca e OpenAPI nos domínios publicados, somente com GETs públicos |
 | `npm run db:validate` | Validar schema |
 | `npm run db:migrate -- --name nome` | Criar migration durante desenvolvimento |
 | `npm run db:deploy` | Aplicar migrations existentes |
@@ -114,7 +116,7 @@ Recursos usam ordem crescente por data de criação e ID, com índices para os c
 
 Execute `npm run db:deploy` para aplicar os índices e a comparação Unicode. A stack exige PostgreSQL 18 com encoding UTF8. A migration configura `pg_unicode_fast` em Resource.title/description e Topic.title para evitar diferenças causadas pela localidade do servidor. Essa configuração fica no SQL das migrations, pois o schema Prisma não representa collations. Em bases grandes, revisar a janela de alteração de colunas e criação de índices antes de aplicar.
 
-O seed mantém a biblioteca vazia até a revisão dos materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). O frontend integrado usa `description`, `topic.title` e `id` diretamente, exibe estado vazio e permite carregar páginas de materiais. A busca é executada no servidor e consultas substituídas são canceladas.
+O seed mantém a biblioteca vazia até a revisão dos materiais. Na checagem pública de 06/12/2026, a implantação retornou quatro materiais; o seed local continua em rascunho. A checagem de leitura não inspeciona a auditoria editorial desses materiais. O fluxo editorial está em [docs/EDITORIAL.md](docs/EDITORIAL.md). O frontend integrado usa `description`, `topic.title` e `id` diretamente, exibe estado vazio e permite carregar páginas de materiais. A busca é executada no servidor e consultas substituídas são canceladas.
 
 ## Envio de mensagens
 

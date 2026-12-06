@@ -9,6 +9,7 @@
     "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json && tsc --noEmit --module nodenext --target es2023 --strict --skipLibCheck tests/*.ts prisma/seed.ts prisma.config.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test --test-concurrency=1 tests/*.integration.ts",
+    "check:deployment": "node scripts/check-deployment.mjs",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
@@ -18,6 +19,7 @@
     "sessions:purge:dev": "tsx src/modules/history/purge.ts",
     "knowledge:manage": "tsx src/modules/knowledge/manage.ts",
     "knowledge:review": "node --import tsx src/modules/knowledge/review-cli.ts",
+    "knowledge:verify": "node --import tsx src/modules/knowledge/verify-cli.ts",
     "knowledge:evaluate": "node --import tsx src/modules/knowledge/evaluate-cli.ts"
   },
   "repository": {

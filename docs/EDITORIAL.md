@@ -65,7 +65,7 @@ publishVersion usa a mesma estrutura, com o ID e hash da entrada. Publicar recur
 
 A migration `202612040005_knowledge_editorial` adiciona unicidade de versão, versão positiva, auditoria, quota diária, trigger e índice GIN por expressão. Ela recusa duplicatas ou versões não positivas existentes, sem renumerar silenciosamente citações. Antes de aplicar em ambiente com dados reais, confira essas condições, backup e janela de criação do índice. A aplicação em banco vazio e a atualização de banco com as quatro migrations anteriores são verificadas em ambientes isolados.
 
-O schema Prisma não representa índice por expressão, trigger ou CHECKs; esses controles permanecem no SQL versionado. O seed não cria entradas nem aprova os materiais reais. A recuperação textual e seus limites estão em [GROUNDING.md](GROUNDING.md); B34 só será concluída integralmente após preparar/revisar a base real e B37 após avaliar/aprovar o conjunto de liberação.
+O schema Prisma não representa índice por expressão, trigger ou CHECKs; esses controles permanecem no SQL versionado. O seed não cria entradas nem aprova os materiais reais. A recuperação textual e seus limites estão em [GROUNDING.md](GROUNDING.md). B34 foi conferida em 06/12/2026 para os quatro materiais da base inicial do MVP demonstrativo, com decisões existentes vinculadas aos hashes; isso não atesta revisão clínica por profissional habilitado. B37 continua dependendo da avaliação/aprovação do conjunto de liberação. O comando `knowledge:verify` e seus limites estão em [knowledge/REVIEW.md](../knowledge/REVIEW.md).
 
 ## Pacote de fontes oficiais e exportação
 

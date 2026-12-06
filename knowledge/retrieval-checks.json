@@ -1,0 +1,11 @@
+[
+  { "topicId": "prevention", "question": "higiene mãos prevenção infecções", "expectedMatch": true },
+  { "topicId": "prevention", "question": "O que é higiene das mãos?", "expectedMatch": true },
+  { "topicId": "vaccines", "question": "vacinação SUS", "expectedMatch": true },
+  { "topicId": "vaccines", "question": "O que é vacinação no SUS?", "expectedMatch": true },
+  { "topicId": "vaccines", "question": "Onde encontro o calendário nacional de vacinação?", "expectedMatch": false },
+  { "topicId": "habits", "question": "atividade física hábitos saudáveis", "expectedMatch": true },
+  { "topicId": "habits", "question": "O que é atividade física?", "expectedMatch": true },
+  { "topicId": "nutrition", "question": "alimentação saudável guias alimentares", "expectedMatch": true },
+  { "topicId": "nutrition", "question": "O que são os guias alimentares?", "expectedMatch": true }
+]

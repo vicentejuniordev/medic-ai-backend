@@ -63,16 +63,16 @@ Aceite: uma sessão nunca lê ou remove conversas de outra; requisições de ori
 
 ## Entrega 7 — IA fundamentada
 
-- [ ] B34 — Preparar base revisada e recuperação textual PostgreSQL.
+- [x] B34 — Preparar base revisada e recuperação textual PostgreSQL (base inicial do MVP demonstrativo).
 - [x] B35 — Integrar provedor por interface com limites de tempo, contexto e custo.
 - [x] B36 — Validar referências, falta de evidência e limites educativos.
 - [ ] B37 — Aprovar conjunto de avaliação e revisão de conteúdo antes de liberar.
 
-B34 parcial: serviço/CLI editorial, auditoria, versionamento e recuperação textual implementados e testados; preparação e revisão da base real ainda pendentes. B35/B36 concluídos no escopo técnico experimental, com seleção de trechos literais e transporte Gemini simulado em testes. B37 exige avaliação real do modelo e aprovação editorial; Gemini permanece bloqueado em produção.
+B34 concluída para a base inicial do MVP demonstrativo: quatro recursos e quatro versões publicados, com oito registros editoriais identificados no banco e hashes conferidos contra o manifesto. A decisão existente identifica Vicente como responsável e restringe o aceite à demonstração; não atesta habilitação profissional ou validação clínica. B35/B36 concluídos no escopo técnico experimental, com seleção de trechos literais e transporte Gemini simulado em testes. B37 exige avaliação real do modelo e aprovação para liberação; Gemini permanece bloqueado em produção.
 
-Continuação em 05/12/2026: base inicial de quatro resumos de fontes governamentais preparada em `knowledge/official-sources.draft.json`, ainda em revisão. Importação transacional/idempotente de rascunhos e exportação privada de textos/hashes/auditoria implementadas. Executor de avaliação real gera relatório com modelo, hashes, limites, respostas, referências e latência, mantendo cenários manuais e aprovação explicitamente pendentes. Procedimento e fontes em [knowledge/REVIEW.md](knowledge/REVIEW.md).
+Base inicial de quatro resumos de fontes governamentais preparada em `knowledge/official-sources.draft.json`. O manifesto permanece como artefato de preparação/importação em rascunho; o estado vigente e as decisões estão no banco. Importação transacional/idempotente, exportação privada e verificação de auditoria/recuperação implementadas. Executor de avaliação real gera relatório com modelo, hashes, limites, respostas, referências e latência, mantendo cenários manuais e aprovação B37 explicitamente pendentes. Procedimento e fontes em [knowledge/REVIEW.md](knowledge/REVIEW.md).
 
-Para fechar B34: responsável habilitado precisa conferir os resumos e fontes, registrar revisão dos hashes e publicar recursos/versões no ambiente escolhido. Para fechar B37: configurar chave/modelo Gemini, executar avaliação real contra a base revisada e registrar revisão dos casos e aprovação vinculada ao relatório. A escolha de fontes oficiais já foi definida pelo usuário; isso não constitui aprovação dos resumos preparados por IA.
+Para manter B34: mudanças de conteúdo/metadados exigem nova revisão e verificação; ampliar a cobertura exige novas entradas revisadas. Conteúdo clínico e uso além da demonstração exigem revisão por responsável habilitado. Para fechar B37: configurar chave/modelo Gemini, executar avaliação real contra a base revisada e registrar revisão dos casos e aprovação vinculada ao relatório. A aprovação de demonstração existente não autoriza a liberação do Gemini.
 
 ## Entrega 8 — Operação
 
@@ -84,6 +84,24 @@ Para fechar B34: responsável habilitado precisa conferir os resumos e fontes, r
 B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (frontend/backend) e Neon PostgreSQL 18. Entrada/configuração Vercel, pool configurável, rate limit compartilhado PostgreSQL e cron diário autenticado preparados; guia em `docs/VERCEL_NEON.md`. As unidades systemd permanecem como alternativa para VPS. Publicação nas contas, URLs reais, TLS, segredos e execução observada do cron continuam pendentes. Nenhum serviço foi instalado ou reiniciado no ambiente do usuário.
 
 ## Registro de validação
+
+### B34 em 06/12/2026 — auditoria da base publicada e recuperação
+
+- Consulta somente de leitura ao banco configurado confirmou quatro recursos e quatro versões v1 publicados, correspondentes ao manifesto, com oito registros `EditorialReview`. Responsável registrado: Vicente; conferência declarada em 05/12/2026 às 21:40 (Fortaleza), limitada ao MVP demonstrativo. O usuário confirmou nesta continuação que já houve revisão. Não foi registrada nova aprovação, atestada habilitação profissional ou realizada publicação nesta etapa.
+- `knowledge:verify` compara metadados/texto do manifesto, hashes atuais, URL/data da revisão e existência de uma única versão publicada por recurso; exige recuperação positiva por tema e compara o corpus no início/fim. Gera relatório privado 0600, sem sobrescrita, sem conteúdo integral, chaves, sessões ou mensagens; não reserva quota nem chama Gemini. Saída zero indica consistência técnica dos registros existentes, não aprovação humana nova.
+- Nove casos de recuperação: oito positivos (dois por tema, incluindo perguntas naturais curtas) e uma ausência esperada. Corrigida a exigência indevida do termo isolado “é” em perguntas como “O que é vacinação no SUS?”. Recuperação identificada como `portuguese-and-v2`, também registrada em relatórios de avaliação.
+- A pergunta “Onde encontro o calendário nacional de vacinação?” permanece sem evidência, pois “encontro” não aparece no texto e a busca mantém AND nos demais lexemas. O caso negativo preserva essa limitação explicitamente; B34 não implica busca semântica nem cobertura ampla de calendários.
+- Verificação real passou contra o corpus `8f4d9b2c4017c1dab0d8d12d1c9559f1cdeaa76f87925063ee3a8a07be9a30b0`, estável no início/fim, com quatro entradas elegíveis. Relatório privado desta execução: `knowledge/private/b34-verification-20261206.json` (0600, ignorado pelo Git); pode ser reproduzido pelo comando em `knowledge/REVIEW.md`.
+- Typecheck/build aprovados; 22 testes unitários/HTTP e 25 de integração aprovados em PostgreSQL 18 temporário. A verificação foi testada com rascunhos, metadados divergentes, auditoria incompatível, conteúdo diferente, expectativa de busca incorreta e ausência de caso positivo. Contratos públicos e frontend não foram alterados. Código local, sem commit/deploy; correção da busca ainda exige implantação. B37 permanece aberta.
+
+### Revisão em 06/12/2026 — regressão local e checagem pública
+
+- Backend: typecheck, build e schema válidos; 20 testes unitários/HTTP e 24 testes de integração aprovados. Preservadas e verificadas as alterações locais de timeout/diagnóstico da CLI editorial.
+- PostgreSQL 18 temporário exclusivo: seis migrations aplicadas em banco vazio e seed executado duas vezes. Ensaio local de `pg_dump -Fc`/`pg_restore --exit-on-error` em outro banco vazio preservou quatro temas, três referências DRAFT e seis migrations concluídas. Isso é preparação de B40; restauração/rollback no ambiente de homologação Neon e política de retenção continuam pendentes.
+- Frontend: nove testes de serviço e build aprovados em cópia temporária, sem alterações no repositório vizinho. Build usou `--configLoader runner` para evitar escrita no diretório de dependências compartilhado. Não houve teste de navegador nesta revisão.
+- Adicionado `npm run check:deployment -- https://<backend> https://<frontend>`, que faz somente GETs públicos e falha em HTTP, formato ou campos essenciais inesperados. Os 12 checks passaram nos domínios `medic-ai-api.vercel.app` e `medic-ai-frontend.vercel.app`: liveness, readiness, capabilities, topics, resources e OpenAPI. Rewrite do frontend confirmada; quatro temas, quatro materiais públicos e modo `demonstration`. A checagem não inspeciona a auditoria editorial dos materiais publicados.
+- README e guia Vercel/Neon atualizados para refletir a biblioteca publicada e a rewrite observada. Banco remoto e configuração dos deploys não foram alterados.
+- Próximas prioridades: validar sessão, cookie, envio, reload e exclusão no navegador de produção (B41); observar execução real do cron (B39); ensaiar recuperação e rollback em homologação (B40); conferir a revisão/auditoria da base (B34) e avaliar/aprovar o Gemini real (B37). Retenção, backups e textos de privacidade ainda exigem aceite. B34/B37/B38–B41 permanecem abertas nos respectivos critérios de aceite.
 
 ### Implantação em 05/12/2026 — Neon inicializado e API pública validada
 

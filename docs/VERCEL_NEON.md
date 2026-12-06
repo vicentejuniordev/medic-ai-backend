@@ -1,6 +1,6 @@
 # Deploy — Vercel e Neon
 
-Destino escolhido: frontend Vite e backend Fastify em dois projetos Vercel, PostgreSQL 18 no Neon. Backend publicado em `https://medic-ai-api.vercel.app`: seis migrations aplicadas no Neon, seed inicial executado e seis endpoints públicos verificados com 200. A integração de navegador com o frontend e a execução agendada do cron ainda precisam de validação. Os modelos systemd são alternativa para VPS e não devem ser ativados na Vercel.
+Destino escolhido: frontend Vite e backend Fastify em dois projetos Vercel, PostgreSQL 18 no Neon. Backend publicado em `https://medic-ai-api.vercel.app`: seis migrations aplicadas no Neon e seed inicial executado. Em 06/12/2026, seis endpoints públicos responderam com sucesso tanto pela API quanto pela rewrite do frontend; o modo era `demonstration`, com quatro temas e quatro materiais públicos. A integração de navegador com o frontend e a execução agendada do cron ainda precisam de validação. Os modelos systemd são alternativa para VPS e não devem ser ativados na Vercel.
 
 ## Topologia
 
@@ -73,7 +73,7 @@ O limite é de 60 requisições por minuto por endereço/scope, com atualizaçã
 
 Importe o repositório `medic-ai-frontend` como projeto Vite na Vercel. Use `npm run build` e saída `dist`. Reserve a URL de produção desse projeto e informe-a em `FRONTEND_ORIGIN` do backend. Depois de conhecer a URL de produção do backend, copie o modelo [frontend.vercel.json](../deploy/vercel/frontend.vercel.json) para `vercel.json` na raiz do frontend, substituindo `BACKEND_PROJECT.vercel.app` pelo hostname real. O modelo inclui rewrite de `/api` e fallback da SPA.
 
-As duas URLs precisam ser estáveis; não use o endereço de um deploy temporário na rewrite. O backend precisa estar acessível pelo proxy do frontend. Caso a proteção de deploy bloqueie essa chamada, configure o acesso de serviço no projeto Vercel antes de testar; não publique tokens de bypass no JavaScript do frontend. A publicação/configuração do frontend continua pendente até existir o destino real da rewrite.
+As duas URLs precisam ser estáveis; não use o endereço de um deploy temporário na rewrite. O backend precisa estar acessível pelo proxy do frontend. Caso a proteção de deploy bloqueie essa chamada, configure o acesso de serviço no projeto Vercel antes de testar; não publique tokens de bypass no JavaScript do frontend. A rewrite em `https://medic-ai-frontend.vercel.app` foi conferida por GETs públicos em 06/12/2026; o fluxo de sessão e chat no navegador ainda precisa de validação nesse domínio.
 
 ## 4. Expurgo na Vercel
 
@@ -86,6 +86,12 @@ Cron tem transação com limite de 45 segundos; confirme limite de pelo menos 60
 ## 5. Validar a implantação
 
 Depois de publicar, confira a API pelo domínio do frontend:
+
+```sh
+npm run check:deployment -- https://medic-ai-api.vercel.app https://medic-ai-frontend.vercel.app
+```
+
+O comando exige origens explícitas, consulta seis endpoints em cada domínio, verifica HTTP 200/JSON e campos essenciais dos contratos, e retorna código 1 se alguma checagem falhar. Não segue redirecionamentos nem imprime corpos de erro. Usa apenas GETs públicos, sem criar sessões, enviar mensagens ou executar o expurgo. Aceita biblioteca vazia ou publicada e informa o modo atual do chat; não concede aprovação editorial nem liberação do Gemini. Não substitui os testes de navegador abaixo.
 
 ```text
 GET https://<frontend>/api/v1/health/live       → 200

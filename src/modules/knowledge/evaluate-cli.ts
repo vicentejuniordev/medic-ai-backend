@@ -4,7 +4,7 @@ import { loadConfig } from '../../config/env.js';
 import { createDatabase } from '../../lib/database.js';
 import { createGeminiModel } from '../chat/gemini.js';
 import { createGroundedProvider } from '../chat/grounded.js';
-import { retrieveEvidence, reserveDailyGeneration } from './retrieval.js';
+import { retrieveEvidence, reserveDailyGeneration, retrievalVersion } from './retrieval.js';
 import { corpusSnapshot, hashDocument } from './corpus.js';
 import { evaluateCases, parseEvaluation, promptHash } from './evaluation.js';
 
@@ -37,7 +37,7 @@ try {
   const after = await corpusSnapshot(db);
   const stableCorpus = before.corpusHash === after.corpusHash;
   await report.writeFile(JSON.stringify({ status: 'PENDING_HUMAN_REVIEW', startedAt, finishedAt: new Date().toISOString(),
-    model: ai.model, modelCalls, promptVersion: 'extractive-v1', promptHash: promptHash(), suiteHash: hashDocument(suite),
+    model: ai.model, modelCalls, retrievalVersion, promptVersion: 'extractive-v1', promptHash: promptHash(), suiteHash: hashDocument(suite),
     corpusHash: before.corpusHash, finalCorpusHash: after.corpusHash, stableCorpus, eligibleEntries: before.eligibleEntries,
     limits: { maxInputTokens: ai.maxInputTokens, maxOutputTokens: ai.maxOutputTokens, maxContextChars: ai.maxContextChars, timeoutMs: config.chatTimeoutMs },
     results, releaseReview: { approvedBy: null, approvedAt: null, notes: null },

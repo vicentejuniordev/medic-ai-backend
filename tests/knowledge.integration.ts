@@ -71,6 +71,9 @@ test('recuperação PostgreSQL: publicação/revisão, termos literais, stopword
   const published = await f.publish(await f.draft());
   const hidden = await f.draft();
   assert.deepEqual((await retrieveEvidence(f.db, 'RASTREABILIDADE', signal())).map(e => e.id), [published.entry.id]);
+  assert.deepEqual((await retrieveEvidence(f.db, 'O que é rastreabilidade?', signal())).map(e => e.id), [published.entry.id]);
+  assert.deepEqual((await retrieveEvidence(f.db, 'O que É rastreabilidade?', signal())).map(e => e.id), [published.entry.id]);
+  assert.deepEqual(await retrieveEvidence(f.db, 'é', signal()), []);
   assert.deepEqual(await retrieveEvidence(f.db, 'de e o a', signal()), []);
   assert.deepEqual(await retrieveEvidence(f.db, "') OR true --", signal()), []);
   await f.db.knowledgeEntry.update({ where: { id: hidden.entry.id }, data: { status: 'PUBLISHED', reviewedAt: new Date() } });
