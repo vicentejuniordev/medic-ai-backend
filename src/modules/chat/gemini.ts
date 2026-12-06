@@ -14,9 +14,10 @@ export type GeminiEvent = GeminiRetryHints & { method: GeminiMethod; httpStatus:
   inputTokens?: number; modelVersion?: string; usage?: { promptTokens?: number; outputTokens?: number; thinkingTokens?: number; totalTokens?: number } };
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const selectionSchema = {
-  type: 'object', additionalProperties: false, required: ['decision', 'passages'],
+  type: 'object', additionalProperties: false, required: ['decision', 'answer', 'passages'],
   properties: {
     decision: { type: 'string', enum: ['answer', 'insufficient_evidence', 'out_of_scope'] },
+    answer: { type: 'string', maxLength: 2000 },
     passages: { type: 'array', maxItems: 5, items: { type: 'object', additionalProperties: false, required: ['knowledgeEntryId', 'quote'], properties: {
       knowledgeEntryId: { type: 'string' }, quote: { type: 'string', maxLength: 900 },
     } } },

@@ -3,6 +3,7 @@ import { readFile, open } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { loadConfig } from '../../config/env.js';
 import { createDatabase } from '../../lib/database.js';
+import { databaseFailureKind, type DatabaseFailureKind } from '../../lib/database-errors.js';
 import { createGeminiModel, GeminiHttpError, geminiThinkingConfig, type GeminiEvent } from '../chat/gemini.js';
 import { createGroundedProvider, groundedPromptVersion } from '../chat/grounded.js';
 import { retrieveEvidence, reserveDailyGeneration, retrievalVersion } from './retrieval.js';
@@ -11,6 +12,16 @@ import { evaluateCases, parseEvaluation, promptHash, EvaluationBlockedError } fr
 
 let db: ReturnType<typeof createDatabase> | undefined;
 let report: Awaited<ReturnType<typeof open>> | undefined;
+const databaseEvents: Array<{ stage: 'initial_snapshot' | 'retrieval' | 'quota' | 'final_snapshot'; kind: DatabaseFailureKind }> = [];
+async function databaseOperation<T>(stage: typeof databaseEvents[number]['stage'], operation: () => Promise<T>): Promise<T> {
+  try { return await operation(); }
+  catch (error) {
+    const event = { stage, kind: databaseFailureKind(error) };
+    databaseEvents.push(event);
+    console.error(JSON.stringify({ event: 'evaluation_database_error', ...event }));
+    throw error;
+  }
+}
 try {
   const [casesPath, reportPath, consent, ...extra] = process.argv.slice(2);
   if (!casesPath || !reportPath || consent !== '--live' || extra.length) throw new Error('Use knowledge:evaluate casos.json relatorio.json --live');
@@ -26,9 +37,9 @@ try {
   if (Buffer.byteLength(raw) > 512000) throw new Error('Conjunto excessivo');
   const suite: unknown = JSON.parse(raw);
   const cases = parseEvaluation(suite);
-  db = createDatabase(config.databaseUrl, config.databasePoolMax);
+  db = createDatabase(config.databaseUrl, config.databasePoolMax, 'maintenance');
   const database = db, ai = config.ai;
-  const before = await corpusSnapshot(db);
+  const before = await databaseOperation('initial_snapshot', () => corpusSnapshot(database));
   if (!before.eligibleEntries) throw new Error('Publique a base após revisão antes de avaliar o modelo');
   // Reserve output before spending quota; never replace an existing report.
   report = await open(reportPath, 'wx', 0o600);
@@ -41,10 +52,10 @@ try {
       httpStatus: event.httpStatus, quotaWindow: event.quotaWindow, retryAfterMs: event.retryAfterMs }));
   });
   const provider = createGroundedProvider({
-    retrieve: (question, signal) => retrieveEvidence(database, question, signal, ai.maxContextChars),
+    retrieve: (question, signal) => databaseOperation('retrieval', () => retrieveEvidence(database, question, signal, ai.maxContextChars)),
     reserve: signal => {
       if (providerUnavailable) throw new EvaluationBlockedError();
-      return reserveDailyGeneration(database, ai.dailyGenerations, signal);
+      return databaseOperation('quota', () => reserveDailyGeneration(database, ai.dailyGenerations, signal));
     },
     model: { async select(input) {
       modelCalls++;
@@ -62,16 +73,20 @@ try {
       if (waitMs > 0) await delay(waitMs);
     },
   });
-  const after = await corpusSnapshot(db);
-  const stableCorpus = before.corpusHash === after.corpusHash;
+  // Preserve completed answers even if the final database check is unavailable.
+  // An unverified corpus can never pass the technical evaluation.
+  let finalCorpusHash: string | null = null;
+  try { finalCorpusHash = (await databaseOperation('final_snapshot', () => corpusSnapshot(database))).corpusHash; }
+  catch { console.error('Verificação final do corpus indisponível; resultados preservados sem aprovação técnica.'); }
+  const stableCorpus = before.corpusHash === finalCorpusHash;
   const failed = results.some(row => row.status === 'EXECUTION_FAILED' || row.status === 'NOT_EXECUTED' || ('matchesExpectedDecision' in row && !row.matchesExpectedDecision));
   const technicalPassed = stableCorpus && modelCompletions > 0 && !failed;
   await report.writeFile(JSON.stringify({ status: 'PENDING_HUMAN_REVIEW', startedAt, finishedAt: new Date().toISOString(),
     model: ai.model, thinkingConfig: geminiThinkingConfig(ai.model), evaluationIntervalMs: intervalMs,
     retryPolicy: { maxTransientRetries, initialDelayMs: retryDelayMs, maxDelayMs: 60000 },
-    modelCalls, modelCompletions, apiEvents, technicalPassed, providerUnavailable, releaseReady: false,
+    modelCalls, modelCompletions, apiEvents, databaseEvents, technicalPassed, providerUnavailable, releaseReady: false,
     retrievalVersion, promptVersion: groundedPromptVersion, promptHash: promptHash(), suiteHash: hashDocument(suite),
-    corpusHash: before.corpusHash, finalCorpusHash: after.corpusHash, stableCorpus, eligibleEntries: before.eligibleEntries,
+    corpusHash: before.corpusHash, finalCorpusHash, stableCorpus, eligibleEntries: before.eligibleEntries,
     limits: { maxInputTokens: ai.maxInputTokens, maxOutputTokens: ai.maxOutputTokens, maxContextChars: ai.maxContextChars, timeoutMs: config.chatTimeoutMs },
     results, releaseReview: { approvedBy: null, approvedAt: null, notes: null },
   }, null, 2));

@@ -65,7 +65,7 @@ Configure em Production (e valores isolados em Preview quando houver homologaç�
 
 `FRONTEND_ORIGIN` aceita a barra raiz final e espaços externos ao colar a URL: `https://medic-ai-frontend.vercel.app/` é normalizado para a origem sem barra enviada pelo navegador. Caminhos, query, fragmentos, credenciais e curingas continuam rejeitados. Configure somente o texto da URL; não cole sintaxe Markdown como `[URL](URL)`.
 
-Não exponha as conexões ou o segredo como variáveis `VITE_*`. Rotacionar `CRON_SECRET` exige novo deploy: a mesma configuração assina as chaves pseudonimizadas do rate limit, portanto a rotação também reinicia as janelas desses contadores. Não há armazenamento de IP bruto nessa tabela. O pool é por instância; o pooler Neon não torna ilimitada a capacidade do banco.
+Não exponha as conexões ou o segredo como variáveis `VITE_*`. Rotacionar `CRON_SECRET` exige novo deploy: a mesma configuração assina as chaves pseudonimizadas do rate limit, portanto a rotação também reinicia as janelas desses contadores. Não há armazenamento de IP bruto nessa tabela. O pool é por instância; o pooler Neon não torna ilimitada a capacidade do banco. O adaptador permite até 15 segundos para abrir/adquirir conexão e mantém `query_timeout` de leitura em 3 segundos. O runtime descarta conexões ociosas após 10 segundos; a CLI de avaliação usa 60 segundos para reutilizá-las nos intervalos entre chamadas e fecha o pool ao terminar. Isso não altera o timeout total do chat: use 30000 ms no Gemini conforme `GROUNDING.md`.
 
 O limite é de 60 requisições por minuto por endereço/scope, com atualização atômica no PostgreSQL. Falha do armazenamento retorna 503 em vez de permitir tráfego sem controle. Health checks e o cron autenticado ficam fora desse contador; readiness continua consultando o banco e liveness permanece independente dele. Verifique o IP percebido na topologia final de rewrites antes de tráfego real; uma camada adicional pode agregar usuários no mesmo endereço.
 
@@ -108,3 +108,11 @@ No navegador, verifique criação de sessão/cookie, envio demonstrativo, reload
 - [Headers de IP da Vercel](https://vercel.com/docs/headers/request-headers)
 - [Proteção de cron com CRON_SECRET](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
 - [Frequência de cron por plano](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
+
+## Diagnóstico de acesso em 06/12/2026
+
+Consultas de leitura reproduziram falhas por prazo de conexão: com timeout de 3 segundos e idle de 10 segundos, 3/4 amostras falharam por timeout, sem fila no pool local. Na comparação com conexão de até 15 segundos e idle de 60 segundos, 4/4 passaram; a primeira consulta completa levou 9,5 segundos. A resolução DNS funcionou e as conexões bem-sucedidas autenticaram normalmente. Não foram acessadas métricas do projeto Neon para atribuir o tempo de abertura especificamente a cold start, região ou rede.
+
+Com a correção aplicada ao Prisma e mantendo a leitura de cada consulta em 3 segundos, três rodadas de snapshot/recuperação passaram em 8,1 s, 3,6 s e 6,8 s (tempo total de várias operações), separadas por 16 segundos. Corpus e entradas publicadas permaneceram iguais. O relatório privado `knowledge/private/database-access-diagnostic-20261206.json` contém medidas sem hostname, URL, chave ou senha. A avaliação agora distingue a etapa e a categoria de falha de banco nos logs e no campo `databaseEvents`, sem copiar erros brutos.
+
+Referências: [configuração de pool node-postgres](https://node-postgres.com/apis/pool), [timeouts no cliente](https://node-postgres.com/apis/client), [cuidados de pooling serverless no Neon](https://neon.com/docs/guides/serverless-connection-pooling). O idle curto do runtime foi preservado para não estender a retenção de conexões nas instâncias serverless.

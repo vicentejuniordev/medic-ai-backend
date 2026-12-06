@@ -122,7 +122,7 @@ test('chat fundamentado HTTP: fontes reais do banco, replay, rejeição de cita�
     model: { async select() {
       calls++;
       if (archiveDuringGeneration) await f.service.archiveResource(item.resource.id);
-      return { decision: 'answer', passages: [{ knowledgeEntryId: forged ? randomUUID() : item.entry.id, quote: item.entry.content }] };
+      return { decision: 'answer', answer: 'A rastreabilidade permite conferir a origem das informações usadas na resposta.', passages: [{ knowledgeEntryId: forged ? randomUUID() : item.entry.id, quote: item.entry.content }] };
     } },
   });
   const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: process.env.TEST_DATABASE_URL });
@@ -140,7 +140,13 @@ test('chat fundamentado HTTP: fontes reais do banco, replay, rejeição de cita�
   const response = await send('Rastreabilidade', clientId);
   assert.equal(response.statusCode, 200, response.body);
   assert.deepEqual(response.json().assistantMessage.sources, [{ title: item.resource.title, url: item.resource.url }]);
-  assert.ok(response.json().assistantMessage.content.includes(item.entry.content));
+  assert.ok(response.json().assistantMessage.content.startsWith('A rastreabilidade'));
+  assert.ok(!response.json().assistantMessage.content.includes(item.entry.content));
+  assert.equal(response.json().assistantMessage.passages, undefined);
+  const history = await app.inject({ url: `/api/v1/conversations/${id}/messages`, headers });
+  assert.equal(history.statusCode, 200);
+  assert.ok(history.body.includes('A rastreabilidade'));
+  assert.ok(!history.body.includes(item.entry.content));
   assert.deepEqual((await send('Rastreabilidade', clientId)).json(), response.json()); assert.equal(calls, 1); assert.equal(reservations, 1);
   forged = true;
   assert.equal((await send('Rastreabilidade')).statusCode, 503);

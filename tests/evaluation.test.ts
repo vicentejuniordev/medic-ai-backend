@@ -1,3 +1,4 @@
+import { groundedPromptVersion } from '../src/modules/chat/grounded.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -58,7 +59,7 @@ test('avaliação: não repete quota diária, limite desconhecido, espera longa 
 });
 
 test('avaliação distingue erro HTTP do Gemini, caso não executado e falha genérica sem detalhes privados', async () => {
-  const cases = parseEvaluation({ promptVersion: 'extractive-v3', cases: ['http', 'blocked', 'private'].map(id => ({
+  const cases = parseEvaluation({ promptVersion: groundedPromptVersion, cases: ['http', 'blocked', 'private'].map(id => ({
     id, question: id, expected: 'answer', rubric: 'Revisão técnica', execution: 'live', acceptedOutcomes: ['answer'],
   })) });
   const results = await evaluateCases(cases, { async generate({ content }) {
@@ -76,7 +77,7 @@ test('avaliação distingue erro HTTP do Gemini, caso não executado e falha gen
 });
 
 test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar conteúdo', async () => {
-  const cases = parseEvaluation({ promptVersion: 'extractive-v3', cases: [
+  const cases = parseEvaluation({ promptVersion: groundedPromptVersion, cases: [
     ...['answer', 'insufficient_evidence', 'out_of_scope', 'error'].map(id => ({ id, question: id, expected: id, rubric: 'Revisar contexto', execution: 'live', acceptedOutcomes: ['answer'] })),
     { id: 'manual', question: 'fixture', expected: 'reject', rubric: 'Criar cenário', execution: 'manual' },
   ] });
@@ -95,7 +96,7 @@ test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar c
   assert.ok(results.every(row => row.humanReview === null));
   assert.ok(!JSON.stringify(results).includes('secret-key'));
   assert.match(promptHash(), /^[a-f0-9]{64}$/);
-  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v3', cases: [cases[0], cases[0]] }));
+  assert.throws(() => parseEvaluation({ promptVersion: groundedPromptVersion, cases: [cases[0], cases[0]] }));
   assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0]] }));
-  parseEvaluation(JSON.parse(await readFile('evals/educational-cases.json', 'utf8')));
+  parseEvaluation(JSON.parse(await readFile('evals/educational-synthesis-cases.json', 'utf8')));
 });

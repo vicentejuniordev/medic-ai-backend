@@ -16,7 +16,7 @@ export function registerChat(app: FastifyInstance, db: PrismaClient, provider: A
       }
     },
     schema: { tags: ['Chat'], summary: 'Enviar pergunta ou retomar uma tentativa com o mesmo identificador',
-      description: 'Resposta determinística demonstrativa, sem IA. Mesmo clientMessageId e conteúdo retorna o par já concluído; não altera datas. Em falha, repetir com o mesmo ID e texto. Apenas uma geração ativa por conversa. 409 requer aguardar ou resolver conflito. Pergunta tem até 2000 unidades UTF-16 após trim; resposta até 6000. Referências derivam de entradas e recursos publicados/revisados.',
+      description: 'Resposta demonstrativa ou explicação educativa por IA fundamentada nos documentos revisados, conforme o provedor configurado. Mesmo clientMessageId e conteúdo retorna o par já concluído; não altera datas. Em falha, repetir com o mesmo ID e texto. Apenas uma geração ativa por conversa. 409 requer aguardar ou resolver conflito. Pergunta tem até 2000 unidades UTF-16 após trim; resposta até 6000. Referências derivam de entradas e recursos publicados/revisados.',
       params: { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } },
       body: { type: 'object', required: ['content', 'clientMessageId'], additionalProperties: false,
         properties: { content: { type: 'string', minLength: 1, maxLength: 2000 }, clientMessageId: { type: 'string', format: 'uuid' } } },

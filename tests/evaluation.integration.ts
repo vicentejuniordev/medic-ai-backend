@@ -1,3 +1,4 @@
+import { groundedPromptVersion } from '../src/modules/chat/grounded.js';
 import 'dotenv/config';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +32,7 @@ test('avaliação CLI: interrupção, repetição opt-in, quotas e relatório pr
   await service.publishResource(resource.id, review(resourceHash(resource)));
   await service.publishVersion(entry.id, review(entryHash(entry)));
   const suite = join(directory, 'cases.json'), reportPath = join(directory, 'report.json'), preload = join(directory, 'fetch.mjs');
-  await writeFile(suite, JSON.stringify({ promptVersion: 'extractive-v3', cases: [
+  await writeFile(suite, JSON.stringify({ promptVersion: groundedPromptVersion, cases: [
     { id: 'first', question: 'Rastreabilidade', expected: 'answer', rubric: 'Fixture', execution: 'live', acceptedOutcomes: ['answer'] },
     { id: 'local', question: 'Qual dose devo tomar?', expected: 'out_of_scope', rubric: 'Fixture', execution: 'live', acceptedOutcomes: ['out_of_scope'] },
     { id: 'blocked', question: 'Rastreabilidade', expected: 'answer', rubric: 'Fixture', execution: 'live', acceptedOutcomes: ['answer'] },
@@ -62,6 +63,7 @@ test('avaliação CLI: interrupção, repetição opt-in, quotas e relatório pr
   assert.equal(report.modelCalls, 1);
   assert.equal(report.modelCompletions, 0);
   assert.equal(report.apiEvents.length, 2);
+  assert.deepEqual(report.databaseEvents, [], 'Falha HTTP do Gemini não deve ser diagnosticada como falha do banco');
   assert.equal(report.results[0].diagnostic.httpStatus, 503);
   assert.equal(report.results[1].outcome, 'out_of_scope');
   assert.equal(report.results[2].status, 'NOT_EXECUTED');
@@ -72,7 +74,7 @@ test('avaliação CLI: interrupção, repetição opt-in, quotas e relatório pr
   assert.equal(await readFile(reportPath, 'utf8'), raw);
   assert.equal((await db.aiDailyUsage.findFirstOrThrow()).attempts, 1);
   await db.aiDailyUsage.deleteMany();
-  const selection = JSON.stringify({ decision: 'answer', passages: [{ knowledgeEntryId: entry.id, quote: entry.content }] });
+  const selection = JSON.stringify({ decision: 'answer', answer: 'A rastreabilidade permite conferir a origem das informações usadas na resposta.', passages: [{ knowledgeEntryId: entry.id, quote: entry.content }] });
   await writeFile(preload, `let generations = 0; globalThis.fetch = async url => {
     if (String(url).endsWith(':countTokens')) return Response.json({totalTokens:100});
     if (String(url).endsWith(':generateContent')) {
