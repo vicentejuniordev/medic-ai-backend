@@ -40,6 +40,8 @@ Se um deploy anterior registrar `Invalid export found in module .../src/app.js`,
 
 O build limpa `dist` antes de compilar para remover artefatos de módulos renomeados, incluindo o antigo `dist/app.js`.
 
+O detector também exige importação direta de `fastify` na entrada: `src/server.ts` cria a instância com as opções compartilhadas e a passa para `buildApp` registrar plugins/rotas. Não mova essa importação apenas para a factory; isso produziu `No entrypoint found which imports fastify` no deploy real.
+
 Não adicione `functions: { "src/server.ts": ... }` neste projeto. Esse padrão foi rejeitado pelo build real com `[unused_function]`, pois não correspondeu a uma função reconhecida no diretório `api`. A configuração atual delega a criação da função ao preset Fastify; não é necessário criar um diretório `api` para contornar esse erro. Para duração, use a configuração do projeto conforme a [documentação da Vercel](https://vercel.com/docs/functions/configuring-functions/duration).
 
 Configure em Production (e valores isolados em Preview quando houver homologação):

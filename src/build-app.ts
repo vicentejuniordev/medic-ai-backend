@@ -3,7 +3,7 @@ import { createGeminiModel } from './modules/chat/gemini.js';
 import { retrieveEvidence, reserveDailyGeneration } from './modules/knowledge/retrieval.js';
 import { deterministicProvider, type AnswerProvider } from './modules/chat/provider.js';
 import { randomUUID } from 'node:crypto';
-import Fastify, { LogController } from 'fastify';
+import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -18,14 +18,17 @@ import type { Config } from './config/env.js';
 
 type Dependencies = { answerProvider?: AnswerProvider; database?: PrismaClient; checkDatabase: () => Promise<void>; closeDatabase: () => Promise<void> };
 
-export async function buildApp(config: Config, dependencies: Dependencies) {
-  const app = Fastify({
+export function httpServerOptions(config: Config): FastifyServerOptions {
+  return {
     bodyLimit: 16 * 1024,
     genReqId: () => randomUUID(),
     logController: new LogController({ disableRequestLogging: true }),
     logger: config.nodeEnv === 'test' ? false : { level: config.logLevel,
       redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body', 'res.headers.set-cookie'] },
-  });
+  };
+}
+
+export async function buildApp(config: Config, dependencies: Dependencies, app = Fastify(httpServerOptions(config))) {
   await registerOpenApi(app, config);
   await app.register(cors, { origin: config.frontendOrigin, credentials: true });
   await app.register(helmet);

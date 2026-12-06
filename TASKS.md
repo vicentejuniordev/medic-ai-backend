@@ -85,6 +85,10 @@ B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (front
 
 ## Registro de validação
 
+### Correção em 05/12/2026 — importação direta do framework
+
+- Após remover o padrão `functions`, o build real informou `No entrypoint found which imports fastify`. `src/server.ts` agora importa e instancia Fastify diretamente; `httpServerOptions` compartilha as opções com os testes e `buildApp` aceita a instância para registrar plugins/rotas sem criar outro servidor.
+
 ### Correção em 05/12/2026 — configuração functions da Vercel
 
 - O deploy do commit `0d86353` foi rejeitado com `[unused_function]` para `functions["src/server.ts"]`. Removido o bloco `functions`; mantidos preset Fastify, build e cron.
