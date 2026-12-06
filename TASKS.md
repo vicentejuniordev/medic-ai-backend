@@ -85,6 +85,11 @@ B38/B39 parciais em 05/12/2026: destino escolhido pelo usuário é Vercel (front
 
 ## Registro de validação
 
+### Correção em 05/12/2026 — FRONTEND_ORIGIN de produção
+
+- Runtime do deploy `075da2a` passou a mostrar `FRONTEND_ORIGIN deve ser uma origem HTTP válida`. Usuário confirmou `https://medic-ai-frontend.vercel.app/` como configuração.
+- Loader normaliza espaços externos e uma barra raiz final antes da validação/comparação de origem. Caminhos, parâmetros, fragmentos, credenciais e curingas continuam rejeitados; HTTPS continua obrigatório em produção. Adicionado teste de normalização e CORS exato, incluindo rejeição de origem diferente.
+
 ### Correção em 05/12/2026 — função HTTP serverless explícita
 
 - O usuário confirmou o commit `9b97a78` como Current/Production, mas o domínio continuou retornando 500 e os logs recebidos ainda apontavam `src/app.js`. A causa do artefato remoto não pôde ser inspecionada sem acesso aos logs/build privados completos.

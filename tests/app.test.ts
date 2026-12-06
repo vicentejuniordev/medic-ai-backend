@@ -10,6 +10,23 @@ test('configuração rejeita porta, protocolo e origem inválidos', () => {
   }
   assert.throws(() => loadConfig({}));
 });
+test('origem aceita barra raiz e espaços externos, mantendo CORS exato e rejeitando caminhos', async t => {
+  const base = { NODE_ENV: 'production', DATABASE_URL: config.databaseUrl };
+  const canonical = 'https://medic-ai-frontend.vercel.app';
+  for (const value of [canonical, canonical + '/', `  ${canonical}/\n`]) {
+    assert.equal(loadConfig({ ...base, FRONTEND_ORIGIN: value }).frontendOrigin, canonical);
+  }
+  for (const value of ['', '*', 'https://*.vercel.app', canonical + '/chat', canonical + '/chat/', canonical + '/?x=1', canonical + '/#section', 'https://user:password@medic-ai-frontend.vercel.app', `[${canonical}/](${canonical}/)`]) {
+    assert.throws(() => loadConfig({ ...base, FRONTEND_ORIGIN: value }));
+  }
+  const normalized = loadConfig({ ...base, NODE_ENV: 'test', FRONTEND_ORIGIN: ` ${canonical}/ ` });
+  const app = await buildApp(normalized, { checkDatabase: async () => {}, closeDatabase: async () => {} });
+  t.after(() => app.close());
+  const allowed = await app.inject({ url: '/api/v1/health/live', headers: { origin: canonical } });
+  assert.equal(allowed.headers['access-control-allow-origin'], canonical);
+  const denied = await app.inject({ url: '/api/v1/health/live', headers: { origin: 'https://other-frontend.vercel.app' } });
+  assert.notEqual(denied.headers['access-control-allow-origin'], 'https://other-frontend.vercel.app');
+});
 test('pool de conexões aceita apenas inteiros de 1 a 100', () => {
   const base = { DATABASE_URL: config.databaseUrl };
   assert.equal(loadConfig(base).databasePoolMax, 10);

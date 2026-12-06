@@ -21,9 +21,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL obrigatória');
   const database = new URL(env.DATABASE_URL);
   if (!['postgres:', 'postgresql:'].includes(database.protocol)) throw new Error('DATABASE_URL deve usar PostgreSQL');
-  const frontendOrigin = env.FRONTEND_ORIGIN ?? 'http://localhost:5173';
-  const origin = new URL(frontendOrigin);
-  if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== frontendOrigin) throw new Error('FRONTEND_ORIGIN deve ser uma origem HTTP válida');
+  // Browser Origin never includes the root slash. Accept a pasted website URL
+  // while still requiring a single exact origin for CORS and CSRF checks.
+  const frontendOrigin = (env.FRONTEND_ORIGIN ?? 'http://localhost:5173').trim().replace(/\/$/, '');
+  let origin: URL;
+  try { origin = new URL(frontendOrigin); }
+  catch { throw new Error('FRONTEND_ORIGIN deve conter somente a origem, como https://seu-frontend.vercel.app'); }
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== frontendOrigin || origin.hostname.includes('*')) throw new Error('FRONTEND_ORIGIN deve conter somente a origem, sem caminho, parâmetros, credenciais ou curingas');
   if (nodeEnv === 'production' && origin.protocol !== 'https:') throw new Error('FRONTEND_ORIGIN deve usar HTTPS em produção');
   const sessionTtlDays = Number(env.SESSION_TTL_DAYS ?? 30);
   if (!Number.isInteger(sessionTtlDays) || sessionTtlDays < 1 || sessionTtlDays > 30) throw new Error('SESSION_TTL_DAYS deve estar entre 1 e 30');

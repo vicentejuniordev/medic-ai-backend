@@ -52,7 +52,7 @@ Configure em Production (e valores isolados em Preview quando houver homologaç�
 | `DIRECT_URL` ou `DATABASE_URL_UNPOOLED` | Conexão privada direta Neon para migrations |
 | `DATABASE_POOL_MAX` | `2` inicialmente, por instância; ajustar após medição |
 | `NODE_ENV` | `production` |
-| `FRONTEND_ORIGIN` | URL HTTPS estável exata do frontend, sem barra final |
+| `FRONTEND_ORIGIN` | `https://medic-ai-frontend.vercel.app` (origem pública confirmada pelo usuário) |
 | `LOG_LEVEL` | `info` |
 | `SESSION_TTL_DAYS` | `30`, sujeito à política de retenção aprovada |
 | `CHAT_TIMEOUT_MS` | `5000` no modo demonstrativo |
@@ -60,6 +60,8 @@ Configure em Production (e valores isolados em Preview quando houver homologaç�
 | `CRON_SECRET` | Segredo aleatório de 32–128 caracteres: letras, números, `_` ou `-` |
 
 `VERCEL=1` é fornecido pela plataforma. Nesse runtime, a API exige `CRON_SECRET` e usa o rate limit compartilhado. Não copie essa variável para um servidor exposto fora da Vercel: o código passa a confiar no IP informado por `x-vercel-forwarded-for`, que a borda Vercel controla. Não há confiança irrestrita no header `x-forwarded-for`.
+
+`FRONTEND_ORIGIN` aceita a barra raiz final e espaços externos ao colar a URL: `https://medic-ai-frontend.vercel.app/` é normalizado para a origem sem barra enviada pelo navegador. Caminhos, query, fragmentos, credenciais e curingas continuam rejeitados. Configure somente o texto da URL; não cole sintaxe Markdown como `[URL](URL)`.
 
 Não exponha as conexões ou o segredo como variáveis `VITE_*`. Rotacionar `CRON_SECRET` exige novo deploy: a mesma configuração assina as chaves pseudonimizadas do rate limit, portanto a rotação também reinicia as janelas desses contadores. Não há armazenamento de IP bruto nessa tabela. O pool é por instância; o pooler Neon não torna ilimitada a capacidade do banco.
 
