@@ -45,6 +45,7 @@ Liveness retorna 200 com o processo ativo. Readiness consulta `SELECT 1` e retor
 | `npm run knowledge:review -- export arquivo.json` | Exportar textos, hashes e auditoria para revisão privada |
 | `npm run knowledge:verify -- manifesto.json casos.json relatorio-novo.json` | Conferir publicação, hashes, auditoria e recuperação por tema, somente com leituras |
 | `npm run knowledge:evaluate -- casos.json relatorio.json --live` | Avaliar Gemini real e gerar relatório pendente de revisão |
+| `npm run knowledge:review-evaluation -- relatorio.json unit.tap integration.tap revisao-nova.json` | Preparar registro privado de revisão com hashes e decisões pendentes |
 | `npm run sessions:purge` | Expurgar sessões expiradas após build (produção) |
 | `npm run sessions:purge:dev` | Expurgar sessões em desenvolvimento |
 | `npm run dev` | Desenvolvimento com recarga |
@@ -149,7 +150,7 @@ Os comandos e requisitos da suíte de navegador estão no README do frontend. O 
 
 Aplique `npm run db:deploy` antes de usar a nova etapa. O serviço editorial interno e a CLI registram revisão vinculada ao hash, controlam publicação/arquivamento e criam versões imutáveis. O PostgreSQL recupera somente entradas publicadas/revisadas, com índice textual português e contexto limitado. O seed permanece sem conteúdo aprovado.
 
-O adaptador Gemini usa REST com contagem prévia de tokens, um candidato, raciocínio desativado, saída estruturada e quota diária compartilhada no banco. O modelo seleciona trechos literais que o backend verifica antes de persistir fontes. Falta de evidência retorna texto explícito sem chamar o provedor. Os contratos de mensagens permanecem compatíveis com o frontend.
+O adaptador Gemini usa REST com contagem prévia de tokens, um candidato, raciocínio LOW em Gemini 3/4 (budget zero para os modelos anteriores), saída estruturada e quota diária compartilhada no banco. O prompt `extractive-v2` exige texto integral para entradas de até 900 caracteres; o backend rejeita recortes dessas entradas para preservar público, data e ressalvas. Assinaturas opacas da API são aceitas como metadados e descartadas; pensamentos e chamadas de ferramenta são rejeitados. Falta de evidência retorna texto explícito sem chamar o provedor. Os contratos de mensagens permanecem compatíveis com o frontend.
 
 `GET /api/v1/capabilities` publica apenas o modo do chat; o frontend o identifica e informa o envio de dados ao Gemini. Não são expostos chave, modelo ou limites internos. O padrão continua `CHAT_PROVIDER=deterministic`; a configuração Gemini exige chave/modelo explícitos e é permitida apenas em desenvolvimento/teste enquanto B37 estiver pendente.
 

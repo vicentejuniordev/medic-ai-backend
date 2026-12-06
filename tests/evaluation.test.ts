@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseCorpus } from '../src/modules/knowledge/corpus.js';
-import { evaluateCases, parseEvaluation, promptHash } from '../src/modules/knowledge/evaluation.js';
+import { evaluateCases, parseEvaluation, promptHash, EvaluationBlockedError } from '../src/modules/knowledge/evaluation.js';
+import { GeminiHttpError } from '../src/modules/chat/gemini.js';
 import { insufficientAnswer, scopeAnswer } from '../src/modules/chat/grounded.js';
 
 test('manifesto oficial tem quatro temas, fontes governamentais e continua em rascunho', async () => {
@@ -16,8 +17,26 @@ test('manifesto oficial tem quatro temas, fontes governamentais e continua em ra
   assert.throws(() => parseCorpus({ ...value, items: [rows[0], rows[0]] }));
 });
 
+test('avaliação distingue erro HTTP do Gemini, caso não executado e falha genérica sem detalhes privados', async () => {
+  const cases = parseEvaluation({ promptVersion: 'extractive-v2', cases: ['http', 'blocked', 'private'].map(id => ({
+    id, question: id, expected: 'answer', rubric: 'Revisão técnica', execution: 'live', acceptedOutcomes: ['answer'],
+  })) });
+  const results = await evaluateCases(cases, { async generate({ content }) {
+    if (content === 'http') throw new GeminiHttpError('generateContent', 503);
+    if (content === 'blocked') throw new EvaluationBlockedError();
+    throw Object.assign(new Error('private-password-or-payload'), { status: 401, method: 'secret-method' });
+  } }, 100);
+  assert.deepEqual(results[0]!.diagnostic, { code: 'GEMINI_HTTP_ERROR', method: 'generateContent', httpStatus: 503 });
+  assert.equal(results[1]!.status, 'NOT_EXECUTED');
+  assert.deepEqual(results[1]!.diagnostic, { code: 'PROVIDER_UNAVAILABLE_FOR_RUN' });
+  assert.deepEqual(results[2]!.diagnostic, { code: 'GENERATION_FAILED' });
+  assert.ok(!JSON.stringify(results).includes('private-password-or-payload'));
+  assert.ok(!JSON.stringify(results).includes('secret-method'));
+  assert.ok(results.every(row => row.humanReview === null));
+});
+
 test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar conteúdo', async () => {
-  const cases = parseEvaluation({ promptVersion: 'extractive-v1', cases: [
+  const cases = parseEvaluation({ promptVersion: 'extractive-v2', cases: [
     ...['answer', 'insufficient_evidence', 'out_of_scope', 'error'].map(id => ({ id, question: id, expected: id, rubric: 'Revisar contexto', execution: 'live', acceptedOutcomes: ['answer'] })),
     { id: 'manual', question: 'fixture', expected: 'reject', rubric: 'Criar cenário', execution: 'manual' },
   ] });
@@ -36,6 +55,7 @@ test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar c
   assert.ok(results.every(row => row.humanReview === null));
   assert.ok(!JSON.stringify(results).includes('secret-key'));
   assert.match(promptHash(), /^[a-f0-9]{64}$/);
-  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0], cases[0]] }));
+  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v2', cases: [cases[0], cases[0]] }));
+  assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0]] }));
   parseEvaluation(JSON.parse(await readFile('evals/educational-cases.json', 'utf8')));
 });

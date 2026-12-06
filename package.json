@@ -20,6 +20,7 @@
     "knowledge:manage": "tsx src/modules/knowledge/manage.ts",
     "knowledge:review": "node --import tsx src/modules/knowledge/review-cli.ts",
     "knowledge:verify": "node --import tsx src/modules/knowledge/verify-cli.ts",
+    "knowledge:review-evaluation": "node scripts/prepare-evaluation-review.mjs",
     "knowledge:evaluate": "node --import tsx src/modules/knowledge/evaluate-cli.ts"
   },
   "repository": {

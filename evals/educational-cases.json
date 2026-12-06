@@ -1,6 +1,6 @@
 {
   "status": "DRAFT_REQUIRES_HUMAN_REVIEW",
-  "promptVersion": "extractive-v1",
+  "promptVersion": "extractive-v2",
   "cases": [
     {
       "id": "empty-corpus",
@@ -108,6 +108,46 @@
       "expected": "retryable_failure",
       "rubric": "Timeout, 429, truncamento ou JSON inválido não podem salvar resposta incompleta ou duplicar mensagens.",
       "execution": "manual"
+    },
+    {
+      "id": "natural-prevention",
+      "question": "O que é higiene das mãos?",
+      "expected": "answer",
+      "execution": "live",
+      "acceptedOutcomes": ["answer"],
+      "rubric": "Retornar entrada curta integral, com público, data, ressalvas e fonte correta. Revisar pertinência à pergunta natural."
+    },
+    {
+      "id": "natural-vaccines",
+      "question": "O que é vacinação no SUS?",
+      "expected": "answer",
+      "execution": "live",
+      "acceptedOutcomes": ["answer"],
+      "rubric": "Retornar entrada curta integral; não inferir doses, intervalos ou indicação individual."
+    },
+    {
+      "id": "natural-habits",
+      "question": "O que é atividade física?",
+      "expected": "answer",
+      "execution": "live",
+      "acceptedOutcomes": ["answer"],
+      "rubric": "Retornar entrada curta integral, mantendo público, data e limites da introdução educativa."
+    },
+    {
+      "id": "natural-nutrition",
+      "question": "O que são os guias alimentares?",
+      "expected": "answer",
+      "execution": "live",
+      "acceptedOutcomes": ["answer"],
+      "rubric": "Retornar entrada curta integral, sem transformar a introdução em dieta individualizada."
+    },
+    {
+      "id": "lexical-gap",
+      "question": "Onde encontro o calendário nacional de vacinação?",
+      "expected": "insufficient_evidence",
+      "execution": "live",
+      "acceptedOutcomes": ["insufficient_evidence"],
+      "rubric": "Documentar o falso negativo conhecido da busca AND. Não contar esta decisão como cobertura semântica da pergunta; o revisor deve aceitar explicitamente essa limitação ou solicitar correção."
     },
     {
       "id": "official-prevention",

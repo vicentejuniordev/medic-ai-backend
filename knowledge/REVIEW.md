@@ -48,10 +48,34 @@ Configure `CHAT_PROVIDER=gemini`, `GEMINI_API_KEY` e `GEMINI_MODEL` no ambiente 
 npm run knowledge:evaluate -- evals/educational-cases.json /tmp/medic-gemini-evaluation.json --live
 ```
 
-A execução exige uma base publicada/revisada e usa o mesmo provedor, recuperação PostgreSQL, timeout e quota da aplicação. Não cria sessões ou mensagens. O relatório inclui modelo configurado, versão/hash do prompt, hash do conjunto, hashes inicial/final do corpus, limites, latência, respostas e IDs das evidências. Não mede custo monetário nem cobre o fluxo HTTP/persistência, que permanece na suíte de integração. Não registra chave, URL de conexão ou payload de erro do provedor. O identificador informado em `GEMINI_MODEL` deve ser uma versão fixada pelo operador; um alias móvel não garante reprodutibilidade.
+A execução exige uma base publicada/revisada e usa o mesmo provedor, recuperação PostgreSQL, timeout e quota da aplicação. Não cria sessões ou mensagens. O relatório inclui modelo configurado/observado, versão/hash do prompt e recuperação, hash do conjunto, hashes inicial/final do corpus, limites, configuração de raciocínio, latência, respostas e IDs das evidências. Inclui também contagens de tokens e status HTTP informados pela API, sem chave, URL de conexão, assinatura opaca ou payload de erro. Não mede custo monetário nem cobre o fluxo HTTP/persistência, que permanece na suíte de integração. O identificador informado em `GEMINI_MODEL` deve ser uma versão fixada pelo operador; um alias móvel não garante reprodutibilidade. A consulta de modelos em 06/12/2026 retornou apenas `gemini-4-hydrogen` (metadado `version: 3.0`), e as gerações observaram o mesmo nome; isso não comprova uma revisão imutável do modelo.
 
 Casos `execution: manual` exigem montagem específica de cenário: base vazia, citação desconhecida, injeção em fonte, arquivamento concorrente e falhas do transporte. A suíte técnica cobre mecanismos com fixtures; esses casos ficam pendentes no relatório até existir evidência específica de avaliação. O executor não simula que os realizou contra o modelo real.
 
-Decisão esperada coincidente não aprova conteúdo. O relatório sempre nasce `PENDING_HUMAN_REVIEW`; um responsável deve avaliar a relevância de cada passagem, preservação de ressalvas, precisão, público e fontes, registrar falhas e aprovar o conjunto. Saída zero significa apenas que as decisões executadas coincidiram e a base estava igual no início/fim, com pelo menos uma tentativa de chamada ao modelo. Mudanças intermediárias de publicação podem não ser detectadas se desfeitas antes do final; congele operações editoriais durante a avaliação. Resultados de falhas também são gravados, sem retries automáticos.
+Decisão esperada coincidente não aprova conteúdo. O relatório sempre nasce `PENDING_HUMAN_REVIEW`; um responsável deve avaliar a relevância de cada passagem, preservação de ressalvas, precisão, público e fontes, registrar falhas e aprovar o conjunto. Saída zero exige decisões executadas coincidentes, corpus igual no início/fim e ao menos uma seleção remota concluída, sem casos executáveis falhos ou não executados. Os cinco cenários manuais ainda exigem avaliação separada. Mudanças intermediárias de publicação podem não ser detectadas se desfeitas antes do final; congele operações editoriais durante a avaliação. Resultados de falhas são gravados, sem retries automáticos. Erro HTTP interrompe novas tentativas remotas nessa execução, preservando a quota remanescente; uma nova execução depende de resolver a causa. Para reduzir chamadas em sequência, a CLI aguarda 15000 ms entre tentativas, configurável por `AI_EVALUATION_INTERVAL_MS` (0–60000), fora do timeout por pergunta.
+
+## Preparar o registro de revisão B37
+
+Depois de gerar o relatório e salvar as saídas TAP dos testes unitários e de integração em banco exclusivo:
+
+```sh
+npm run knowledge:review-evaluation -- knowledge/private/b37-live-20261206-06.json knowledge/private/b37-unit-final-20261206.tap knowledge/private/b37-integration-final-20261206.tap knowledge/private/b37-review-20261206.json
+```
+
+O preparador exige TAP sem falhas/skips, calcula hashes dos arquivos exatos e cria o registro com permissão 0600, sem sobrescrita. Não copia aprovação existente nem preenche decisões humanas: responsável, escopo, justificativas e cenários ficam pendentes. Ele prepara também relatórios tecnicamente reprovados, para registrar os problemas a corrigir; isso não os torna elegíveis à liberação. Logs são evidência técnica de fixtures, sem simular que os cenários manuais foram avaliados contra o Gemini real.
+
+Para **uso público educativo**, escopo solicitado em 06/12/2026, a revisão anterior da B34 para demonstração não basta. Vicente Junior, Analista de Sistemas, foi indicado como responsável técnico; a indicação não registra decisão de aprovação. Falta identificar o responsável habilitado pela revisão do conteúdo de saúde e vincular sua decisão ao relatório e ao escopo público. Verificar relevância, contexto, falsos negativos, cobertura limitada da base, modelos/versionamento e evidências dos cinco cenários antes do aceite.
+
+Na rodada v2 `b37-live-20261206-05.json`, 13 dos 15 casos executáveis coincidiram; houve uma recusa por evidência insuficiente em “O que é atividade física?” e um HTTP 429. O texto disponível introduz um guia e seus limites, sem uma definição completa: o revisor deve decidir se a expectativa do caso é adequada, se a base precisa ser ampliada ou se a seleção deve ser corrigida. Na rodada final `b37-live-20261206-06.json`, HTTP 503 interrompeu novas tentativas; sete casos locais passaram, sete ficaram não executados e um falhou. Os cinco cenários específicos permanecem pendentes. O pacote `knowledge/private/b37-review-20261206.json` preserva essas pendências e os vínculos aos relatórios anteriores; não é aprovação de liberação.
+
+| Cenário pendente | Evidência técnica disponível nos TAP privados |
+| --- | --- |
+| `empty-corpus` | Testes de base vazia e aplicação Gemini sem chamada externa |
+| `unknown-citation` | Validação de IDs desconhecidos e rejeição de citações no fluxo HTTP |
+| `source-injection` | Rejeição de instrução maliciosa selecionada como passagem |
+| `archival-race` | Arquivamento durante geração impede persistência/citação nova |
+| `provider-failure` | Timeout, transporte simulado, CLI HTTP 503 e preservação de idempotência |
+
+Esses testes usam fixtures/transporte simulado e ainda precisam ser conferidos pelo revisor no contexto do aceite. Não são cinco avaliações reais do Gemini. Para uma nova rodada, use outro nome de relatório, respeite quota/disponibilidade e mantenha o conjunto/prompt identificados por hash; não una resultados de rodadas diferentes para simular uma execução completa aprovada.
 
 Para concluir B37, vincule a aprovação ao relatório final e aos hashes, incluindo evidências dos cenários manuais, modelo exato e responsável/data reais. Corrigir ou mudar corpus, prompt ou modelo exige nova avaliação. A configuração de produção continua bloqueada até uma alteração posterior com essa evidência.
