@@ -52,7 +52,9 @@ A execução exige uma base publicada/revisada e usa o mesmo provedor, recupera�
 
 Casos `execution: manual` exigem montagem específica de cenário: base vazia, citação desconhecida, injeção em fonte, arquivamento concorrente e falhas do transporte. A suíte técnica cobre mecanismos com fixtures; esses casos ficam pendentes no relatório até existir evidência específica de avaliação. O executor não simula que os realizou contra o modelo real.
 
-Decisão esperada coincidente não aprova conteúdo. O relatório sempre nasce `PENDING_HUMAN_REVIEW`; um responsável deve avaliar a relevância de cada passagem, preservação de ressalvas, precisão, público e fontes, registrar falhas e aprovar o conjunto. Saída zero exige decisões executadas coincidentes, corpus igual no início/fim e ao menos uma seleção remota concluída, sem casos executáveis falhos ou não executados. Os cinco cenários manuais ainda exigem avaliação separada. Mudanças intermediárias de publicação podem não ser detectadas se desfeitas antes do final; congele operações editoriais durante a avaliação. Resultados de falhas são gravados, sem retries automáticos. Erro HTTP interrompe novas tentativas remotas nessa execução, preservando a quota remanescente; uma nova execução depende de resolver a causa. Para reduzir chamadas em sequência, a CLI aguarda 15000 ms entre tentativas, configurável por `AI_EVALUATION_INTERVAL_MS` (0–60000), fora do timeout por pergunta.
+Decisão esperada coincidente não aprova conteúdo. O relatório sempre nasce `PENDING_HUMAN_REVIEW`; um responsável deve avaliar a relevância de cada passagem, preservação de ressalvas, precisão, público e fontes, registrar falhas e aprovar o conjunto. Saída zero exige decisões executadas coincidentes, corpus igual no início/fim e ao menos uma seleção remota concluída, sem casos executáveis falhos ou não executados. Os cinco cenários manuais ainda exigem avaliação separada. Mudanças intermediárias de publicação podem não ser detectadas se desfeitas antes do final; congele operações editoriais durante a avaliação. Para reduzir chamadas em sequência, a CLI aguarda 15000 ms entre tentativas, configurável por `AI_EVALUATION_INTERVAL_MS` (0–60000), fora do timeout por pergunta.
+
+Por padrão não há repetição. Somente a CLI pode receber `AI_EVALUATION_TRANSIENT_RETRIES=1` ou `2`, com espera inicial `AI_EVALUATION_RETRY_DELAY_MS` (1000–60000 ms; padrão 30000), para repetir HTTP 503 ou HTTP 429 com indicação recuperável. Backoff e indicação do provedor são respeitados até o teto de 60 s; quota diária e espera superior a esse teto não repetem. Cada tentativa reserva quota novamente e fica na lista `attempts`, inclusive erros recuperados. Erros terminais interrompem novas tentativas remotas na rodada. A repetição não é usada para tentar obter uma decisão diferente do modelo: divergência de expectativa permanece registrada sem repetição. A política completa está em [GROUNDING.md](../docs/GROUNDING.md).
 
 ## Preparar o registro de revisão B37
 
@@ -78,4 +80,33 @@ Na rodada v2 `b37-live-20261206-05.json`, 13 dos 15 casos executáveis coincidir
 
 Esses testes usam fixtures/transporte simulado e ainda precisam ser conferidos pelo revisor no contexto do aceite. Não são cinco avaliações reais do Gemini. Para uma nova rodada, use outro nome de relatório, respeite quota/disponibilidade e mantenha o conjunto/prompt identificados por hash; não una resultados de rodadas diferentes para simular uma execução completa aprovada.
 
-Para concluir B37, vincule a aprovação ao relatório final e aos hashes, incluindo evidências dos cenários manuais, modelo exato e responsável/data reais. Corrigir ou mudar corpus, prompt ou modelo exige nova avaliação. A configuração de produção continua bloqueada até uma alteração posterior com essa evidência.
+Para concluir B37, vincule a aprovação ao relatório final e aos hashes, incluindo evidências dos cenários manuais, modelo exato e responsável/data reais. Corrigir ou mudar corpus, prompt ou modelo exige nova avaliação. O aceite posterior e a configuração de produção estão documentados no registro de liberação abaixo.
+
+## Retomada do passo 1 — quota e definição de atividade física
+
+O conjunto atual usa `extractive-v3` e tem 21 casos. A ausência de definição de atividade física no manifesto motivou um gabarito estrito de insuficiência para `natural-habits` e um caso positivo separado sobre o guia apresentado. As alterações constam em `revisionNotes`; nenhuma aprovação ou publicação de conteúdo foi efetuada.
+
+A rodada `knowledge/private/b37-live-20261206-07.json` confirmou quota **diária** esgotada, com prazo indicado pela API aproximadamente até **07/12/2026 às 05:00 em Fortaleza**. O executor parou; aumentar o intervalo entre chamadas não renova esse limite. O prazo não garante que o serviço estará disponível. Os [limites Gemini são por projeto e incluem quota diária](https://aistudio.google.com/docs/rate-limits); o operador pode consultar os limites ativos na conta ou solicitar ajuste autorizado. Depois desse registro, o usuário informou renovação da quota e escolheu `gemini-3.5-flash-lite` para avaliação. A tentativa com `gemini-2.5-flash` retornou 404; a [documentação de descontinuação](https://aistudio.google.com/docs/deprecations#gemini-2-5-flash-models) indica o substituto escolhido. A escolha foi aplicada por variável do processo, sem modificar o .env.
+
+Após a renovação/regularização da quota, execute um relatório novo:
+
+```sh
+CHAT_PROVIDER=gemini GEMINI_MODEL=gemini-3.5-flash-lite CHAT_TIMEOUT_MS=30000 \
+AI_EVALUATION_INTERVAL_MS=30000 AI_EVALUATION_TRANSIENT_RETRIES=2 \
+AI_EVALUATION_RETRY_DELAY_MS=30000 \
+npm run knowledge:evaluate -- evals/educational-cases.json knowledge/private/b37-live-after-quota.json --live
+```
+
+O comando usa a chave já existente no ambiente privado, sem alterá-la nem habilitar Gemini em produção. Não redefina a quota local para contornar limites; cada tentativa deve continuar contabilizada. O pacote daquela execução interrompida é `knowledge/private/b37-step1-review-20261206.json`, vinculado aos logs `b37-step1-unit-20261206.tap` e `b37-step1-integration-20261206.tap`: 32 testes unitários/HTTP e 26 de integração aprovados. Ele registra a execução incompleta, não uma aprovação de uso público.
+
+### Resultado após renovação da quota
+
+Depois da renovação informada e da escolha explícita de `gemini-3.5-flash-lite`, a rodada `knowledge/private/b37-live-20261206-09.json` passou tecnicamente: 16 casos executáveis coincidentes, nove seleções reais concluídas, todos os requests com HTTP 200 e nenhuma repetição. Cinco cenários manuais permanecem pendentes. A recusa por ausência de definição de atividade física e a resposta positiva sobre o guia disponível coincidiram com o conjunto revisado. O corpus permaneceu estável e os hashes do conjunto/prompt e a versão da recuperação foram conferidos.
+
+O pacote vigente é `knowledge/private/b37-step1-renewed-review-20261206.json`, associado ao relatório dessa rodada e aos mesmos TAP aprovados do código atual. O pacote anterior continua como histórico da execução incompleta. Modelo solicitado/observado: `gemini-3.5-flash-lite`; o .env foi preservado e ainda precisa usar o modelo escolhido quando o operador quiser executá-lo sem override. Qualquer aceite deve se referir ao modelo e aos hashes desta rodada, sem reaproveitar aprovação de outro modelo. A conclusão é técnica: decisões de revisão, responsável pelo conteúdo de saúde e liberação pública continuam pendentes.
+
+## Aceite B37 em 06/12/2026
+
+O usuário confirmou que os cinco cenários manuais e a validação passaram e informou Davi Fernands, Analista de Saúde, pela revisão de conteúdo. Vicente Junior, Analista de Sistemas, é o responsável técnico informado. O [registro de liberação](../evals/releases/b37-20261206.json) vincula a declaração ao relatório real 09 e aos hashes do conjunto, prompt, corpus e evidências técnicas. A habilitação não foi verificada independentemente; não foram fornecidos logs individuais dos cenários manuais. O aceite cobre uso público educativo do candidato avaliado, com as limitações registradas.
+
+Os relatórios e templates privados anteriores preservam seus estados originais; o aceite está neste registro posterior. O alias do modelo não garante revisão imutável. Reavaliar alterações no modelo, prompt, corpus, recuperação ou limites. Produção permite apenas o modelo avaliado por opt-in, com ativação descrita em [GROUNDING.md](../docs/GROUNDING.md#ativação-em-produção); este registro não comprova ativação remota.

@@ -48,10 +48,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (vercel && (!cronSecret || !/^[A-Za-z0-9_-]{32,128}$/.test(cronSecret))) throw new Error('CRON_SECRET deve conter 32–128 caracteres alfanuméricos, _ ou - na Vercel');
   let ai: Config['ai'] = { provider: 'deterministic' };
   if (provider === 'gemini') {
-    if (nodeEnv === 'production') throw new Error('Gemini ainda não liberado para produção: concluir a revisão B37');
     if (!env.GEMINI_API_KEY?.trim()) throw new Error('GEMINI_API_KEY obrigatória para Gemini');
     const model = env.GEMINI_MODEL ?? '';
     if (!/^gemini-[a-zA-Z0-9.-]{1,100}$/.test(model)) throw new Error('GEMINI_MODEL obrigatório e inválido');
+    // B37 approval is scoped to this evaluated model; changing it requires a new review.
+    if (nodeEnv === 'production' && model !== 'gemini-3.5-flash-lite') throw new Error('GEMINI_MODEL não aprovado para produção pela revisão B37');
     ai = { provider: 'gemini', apiKey: env.GEMINI_API_KEY.trim(), model,
       maxInputTokens: boundedInt('AI_MAX_INPUT_TOKENS', 6000, 100, 16000),
       maxOutputTokens: boundedInt('AI_MAX_OUTPUT_TOKENS', 1536, 128, 2048),

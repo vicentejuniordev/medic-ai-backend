@@ -132,10 +132,14 @@ test('Gemini rejeita limite, falha HTTP, bloqueio, truncamento, JSON inválido e
   }
 });
 
-test('Gemini opt-in exige configuração e fica bloqueado em produção até a revisão', () => {
+test('Gemini opt-in exige configuração e produção aceita somente o modelo aprovado em B37', () => {
   const base = { DATABASE_URL: 'postgresql://test:test@localhost/test', CHAT_PROVIDER: 'gemini', GEMINI_API_KEY: 'fake', GEMINI_MODEL: 'gemini-test' };
   assert.equal(loadConfig({ DATABASE_URL: base.DATABASE_URL }).ai.provider, 'deterministic');
   assert.equal(loadConfig(base).ai.provider, 'gemini');
+  const production = { ...base, NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://example.org', GEMINI_MODEL: 'gemini-3.5-flash-lite' };
+  assert.equal(loadConfig(production).ai.provider, 'gemini');
+  assert.equal(loadConfig({ ...production, CHAT_PROVIDER: 'deterministic' }).ai.provider, 'deterministic');
+  for (const extra of [{ GEMINI_API_KEY: '' }, { GEMINI_MODEL: 'gemini-2.5-flash' }, { FRONTEND_ORIGIN: 'http://example.org' }]) assert.throws(() => loadConfig({ ...production, ...extra }));
   for (const extra of [{ GEMINI_API_KEY: '' }, { GEMINI_MODEL: '' }, { GEMINI_MODEL: '../escape' }, { AI_DAILY_GENERATIONS: '0' }, { AI_MAX_INPUT_TOKENS: '999999' }, { AI_MAX_OUTPUT_TOKENS: '4096' }, { AI_MAX_CONTEXT_CHARS: '0' }, { CHAT_PROVIDER: 'unknown' }, { NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://example.org' }]) assert.throws(() => loadConfig({ ...base, ...extra }));
 });
 

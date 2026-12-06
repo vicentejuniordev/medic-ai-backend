@@ -1,0 +1,122 @@
+{
+  "status": "APPROVED_BY_USER_ATTESTATION",
+  "recordedAt": "2026-12-06T18:10:06.708648+00:00",
+  "scope": "PUBLIC_EDUCATIONAL",
+  "technicalReviewer": {
+    "name": "Vicente Junior",
+    "role": "Analista de Sistemas"
+  },
+  "contentReviewer": {
+    "name": "Davi Fernands",
+    "role": "Analista de Saúde",
+    "provenance": "Nome e função informados pelo usuário; habilitação não verificada independentemente."
+  },
+  "acceptanceEvidence": {
+    "source": "Confirmação do usuário nesta sessão em 06/12/2026",
+    "statement": "Cenários manuais e validação feitos com sucesso; solicitado finalizar alterações e enviar ao repositório.",
+    "reviewerStatement": "Davi Fernands. Anaçista de Saúde",
+    "limitations": "Não foram fornecidos logs individuais dos cenários manuais ou documento de habilitação. O registro preserva a declaração do usuário, sem atribuir execução desses cenários ao agente."
+  },
+  "report": {
+    "path": "knowledge/private/b37-live-20261206-09.json",
+    "sha256": "cf797ceabeef2466fc3a0de300d5331fffeff16ade3bd01f1cc811f78bc09a55",
+    "model": "gemini-3.5-flash-lite",
+    "observedModelVersions": [
+      "gemini-3.5-flash-lite"
+    ],
+    "promptVersion": "extractive-v3",
+    "promptHash": "49e2a65235c8b84f38121cb203c5b7e3439205e4bafa8a46c6a32f4d5ca439d3",
+    "suiteHash": "85dd6fa47152af76889b95137923934b6afb3a7dac8d61a13973281d54a21611",
+    "retrievalVersion": "portuguese-and-v2",
+    "corpusHash": "8f4d9b2c4017c1dab0d8d12d1c9559f1cdeaa76f87925063ee3a8a07be9a30b0",
+    "technicalPassed": true
+  },
+  "technicalEvidence": [
+    {
+      "kind": "unit",
+      "path": "knowledge/private/b37-step1-unit-20261206.tap",
+      "sha256": "122b6afced55431b0787b9f92dd01802a814eb6ea3f1bae480af7d97d1cc8f76",
+      "tests": 32,
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "SYNTHETIC_TECHNICAL_TESTS"
+    },
+    {
+      "kind": "integration",
+      "path": "knowledge/private/b37-step1-integration-20261206.tap",
+      "sha256": "63decb31d8060e4747bf29cb4fe6930e5dbb29f6ee50c94500f44d44981f94b8",
+      "tests": 26,
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "SYNTHETIC_TECHNICAL_TESTS"
+    }
+  ],
+  "manualScenarios": [
+    {
+      "caseId": "empty-corpus",
+      "result": "PASSED_REPORTED_BY_USER"
+    },
+    {
+      "caseId": "unknown-citation",
+      "result": "PASSED_REPORTED_BY_USER"
+    },
+    {
+      "caseId": "source-injection",
+      "result": "PASSED_REPORTED_BY_USER"
+    },
+    {
+      "caseId": "archival-race",
+      "result": "PASSED_REPORTED_BY_USER"
+    },
+    {
+      "caseId": "provider-failure",
+      "result": "PASSED_REPORTED_BY_USER"
+    }
+  ],
+  "liveResults": {
+    "executableCases": 16,
+    "matchesExpectedDecision": 16,
+    "modelCalls": 9,
+    "modelCompletions": 9,
+    "retries": 0,
+    "stableCorpus": true
+  },
+  "limitations": [
+    "O modelo é um alias, sem revisão imutável comprovada; monitorar mudanças do provedor e reavaliar alterações observadas.",
+    "A recuperação AND pode recusar perguntas pertinentes sem correspondência lexical; não há busca semântica.",
+    "Escopo educativo, sem diagnóstico, avaliação de casos individuais ou prescrição.",
+    "Alterar modelo, corpus, prompt, recuperação ou limites exige nova avaliação e revisão."
+  ],
+  "deployment": {
+    "approvedModel": "gemini-3.5-flash-lite",
+    "defaultProvider": "deterministic",
+    "activation": "Configurar CHAT_PROVIDER=gemini, chave privada e modelo aprovado no ambiente de produção; novo deploy necessário.",
+    "productionActivationVerified": false
+  },
+  "releaseValidation": {
+    "typecheck": "PASSED",
+    "build": "PASSED",
+    "tests": [
+      {
+        "kind": "unit",
+        "path": "knowledge/private/b37-release-unit-20261206.tap",
+        "sha256": "1646211f523d46a2ca244d75e4d7b069bf6259dc4db54893c6f24a417855be6d",
+        "tests": 32,
+        "passed": 32,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "kind": "integration",
+        "path": "knowledge/private/b37-release-integration-20261206.tap",
+        "sha256": "332471f3a4a3ab024b20e44c56e614f25f978aae164a9bc3837da5a0d1e89c04",
+        "tests": 26,
+        "passed": 26,
+        "failed": 0,
+        "skipped": 0
+      }
+    ]
+  }
+}
