@@ -31,13 +31,13 @@ export function editorialService(db: PrismaClient) {
     updateResource: (id: string, input: { topicId: string; title: string; description: string; url: string }) => db.$transaction(async tx => {
       const row = await lockResource(tx, id);
       if (row.status !== 'DRAFT') throw new Error('Somente rascunhos podem ser editados');
-      return tx.resource.update({ where: { id }, data: { topicId: text(input.topicId, 40), title: text(input.title, 200), description: text(input.description, 2000), url: url(input.url), reviewedAt: null } });
+      return tx.resource.update({ where: { id }, data: { topicId: text(input.topicId, 40), title: text(input.title, 200), description: text(input.description, 2000), url: url(input.url), reviewedAt: null, operatorPublishedAt: null } });
     }),
     publishResource: (id: string, review: Review) => db.$transaction(async tx => {
       const row = await lockResource(tx, id);
       if (row.status !== 'DRAFT') throw new Error('Publicação exige rascunho');
       const audit = await tx.editorialReview.create({ data: { resourceId: id, ...reviewData(review, resourceHash(row), url(row.url)) } });
-      return tx.resource.update({ where: { id }, data: { status: 'PUBLISHED', reviewedAt: audit.reviewedAt } });
+      return tx.resource.update({ where: { id }, data: { status: 'PUBLISHED', reviewedAt: audit.reviewedAt, operatorPublishedAt: null } });
     }),
     archiveResource: (id: string) => db.$transaction(async tx => {
       await lockResource(tx, id);
@@ -48,7 +48,7 @@ export function editorialService(db: PrismaClient) {
       if (row.status !== 'ARCHIVED') throw new Error('Arquive o recurso antes de iniciar nova revisão');
       // Invalidate child publications: new metadata must not reuse old content approval.
       await tx.knowledgeEntry.updateMany({ where: { resourceId: id, status: 'PUBLISHED' }, data: { status: 'ARCHIVED' } });
-      return tx.resource.update({ where: { id }, data: { status: 'DRAFT', reviewedAt: null } });
+      return tx.resource.update({ where: { id }, data: { status: 'DRAFT', reviewedAt: null, operatorPublishedAt: null } });
     }),
     createVersion: (resourceId: string, content: string) => db.$transaction(async tx => {
       await lockResource(tx, resourceId);

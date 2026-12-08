@@ -18,6 +18,7 @@
     "sessions:purge": "node dist/modules/history/purge.js",
     "sessions:purge:dev": "tsx src/modules/history/purge.ts",
     "knowledge:manage": "tsx src/modules/knowledge/manage.ts",
+    "knowledge:publish-unreviewed": "tsx src/modules/knowledge/publish-operator-cli.ts",
     "knowledge:review": "node --import tsx src/modules/knowledge/review-cli.ts",
     "knowledge:verify": "node --import tsx src/modules/knowledge/verify-cli.ts",
     "knowledge:review-evaluation": "node scripts/prepare-evaluation-review.mjs",

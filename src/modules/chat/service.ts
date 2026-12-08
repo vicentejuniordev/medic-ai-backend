@@ -84,8 +84,8 @@ async function complete(db: PrismaClient, conversationId: string, sessionId: str
     const entries = checked.ids.length ? await tx.$queryRaw<{ id: string; title: string; url: string }[]>`
       SELECT e."id", r."title", r."url" FROM "KnowledgeEntry" e
       JOIN "Resource" r ON r."id" = e."resourceId"
-      WHERE e."id" = ANY(${checked.ids}::uuid[]) AND e."status" = 'PUBLISHED' AND e."reviewedAt" IS NOT NULL
-        AND r."status" = 'PUBLISHED' AND r."reviewedAt" IS NOT NULL
+      WHERE e."id" = ANY(${checked.ids}::uuid[]) AND e."status" = 'PUBLISHED' AND (e."reviewedAt" IS NOT NULL OR e."operatorPublishedAt" IS NOT NULL)
+        AND r."status" = 'PUBLISHED' AND (r."reviewedAt" IS NOT NULL OR r."operatorPublishedAt" IS NOT NULL)
       ORDER BY e."id" FOR SHARE OF e` : [];
     if (entries.length !== checked.ids.length) throw unavailable();
     const assistantMessage = await tx.message.update({ where: { id: reservation.pair.assistantMessage.id },

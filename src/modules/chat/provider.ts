@@ -4,7 +4,7 @@ export interface AnswerProvider {
 }
 
 // Scope-only copy, without clinical claims or unreviewed source attribution.
-export const demonstrationAnswer = 'Esta é uma resposta demonstrativa, sem inteligência artificial conectada. O Medic AI é um espaço de educação em saúde: você pode explorar os temas de prevenção, vacinação, alimentação e hábitos saudáveis. Não consigo avaliar casos individuais, indicar tratamentos ou fazer diagnósticos. A biblioteca exibe somente materiais que passaram por revisão; se estiver vazia, a publicação desses materiais ainda está pendente.';
+export const demonstrationAnswer = 'Esta é uma resposta demonstrativa, sem inteligência artificial conectada. O Medic AI é um espaço de educação em saúde: você pode explorar os temas de prevenção, vacinação, alimentação e hábitos saudáveis. Não consigo avaliar casos individuais, indicar tratamentos ou fazer diagnósticos. A biblioteca exibe os materiais publicados na base de conhecimento; se estiver vazia, a publicação desses materiais ainda está pendente.';
 export const deterministicProvider: AnswerProvider = {
   async generate({ signal }) {
     signal.throwIfAborted();

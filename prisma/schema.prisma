@@ -84,6 +84,7 @@ model Resource {
   url String @unique @db.VarChar(2048)
   status EditorialStatus @default(DRAFT)
   reviewedAt DateTime? @db.Timestamptz(3)
+  operatorPublishedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   entries KnowledgeEntry[]
@@ -101,6 +102,7 @@ model KnowledgeEntry {
   content String @db.Text
   status EditorialStatus @default(DRAFT)
   reviewedAt DateTime? @db.Timestamptz(3)
+  operatorPublishedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   citations MessageCitation[]
   reviews EditorialReview[]

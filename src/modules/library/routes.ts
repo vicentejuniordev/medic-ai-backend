@@ -30,7 +30,7 @@ export function registerLibrary(app: FastifyInstance, db: PrismaClient) {
     nextCursor: null,
   }));
   app.get<{ Querystring: ResourceQuery }>('/api/v1/resources', {
-    schema: { tags: ['Biblioteca'], summary: 'Buscar materiais publicados e revisados',
+    schema: { tags: ['Biblioteca'], summary: 'Buscar materiais publicados',
       description: 'Busca literal sem diferenciar maiúsculas em título, descrição e nome do tema. Acentos são significativos. Ordem crescente por createdAt e ID. Cursor vinculado aos filtros q e topicId.',
       querystring: { ...pageQuerySchema, properties: { ...pageQuerySchema.properties,
         q: { type: 'string', maxLength: 200, description: 'Termo de busca; espaços nas extremidades são ignorados.' },
@@ -49,8 +49,9 @@ export function registerLibrary(app: FastifyInstance, db: PrismaClient) {
     const term = q.replace(/[\\%_]/g, '\\$&');
     const search = { contains: term, mode: 'insensitive' as const };
     const where: Prisma.ResourceWhereInput = {
-      status: 'PUBLISHED', reviewedAt: { not: null }, ...(topicId ? { topicId } : {}),
+      status: 'PUBLISHED', ...(topicId ? { topicId } : {}),
       AND: [
+        { OR: [{ reviewedAt: { not: null } }, { operatorPublishedAt: { not: null } }] },
         ...(q ? [{ OR: [{ title: search }, { description: search }, { topic: { title: search } }] }] : []),
         ...(cursor ? [{ OR: [
           { createdAt: { gt: new Date(cursor.at) } }, { createdAt: new Date(cursor.at), id: { gt: cursor.id } },

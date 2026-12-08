@@ -98,5 +98,5 @@ test('avaliação separa cenários manuais, discrepâncias e erros sem aprovar c
   assert.match(promptHash(), /^[a-f0-9]{64}$/);
   assert.throws(() => parseEvaluation({ promptVersion: groundedPromptVersion, cases: [cases[0], cases[0]] }));
   assert.throws(() => parseEvaluation({ promptVersion: 'extractive-v1', cases: [cases[0]] }));
-  parseEvaluation(JSON.parse(await readFile('evals/educational-synthesis-cases.json', 'utf8')));
+  parseEvaluation(JSON.parse(await readFile('evals/educational-synthesis-v3-cases.json', 'utf8')));
 });

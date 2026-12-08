@@ -46,8 +46,8 @@ export async function corpusSnapshot(db: PrismaClient) {
     } },
   }), { isolationLevel: 'RepeatableRead', maxWait: 10000, timeout: 30000 });
   const rows = resources.map(resource => ({ ...resource, hash: resourceHash(resource), entries: resource.entries.map(entry => ({ ...entry, hash: entryHash(entry) })) }));
-  const eligible = rows.filter(row => row.status === 'PUBLISHED' && row.reviewedAt).flatMap(resource => resource.entries
-    .filter(entry => entry.status === 'PUBLISHED' && entry.reviewedAt && entry.content.length <= 6000 && resource.url.startsWith('https://'))
+  const eligible = rows.filter(row => row.status === 'PUBLISHED' && (row.reviewedAt || row.operatorPublishedAt)).flatMap(resource => resource.entries
+    .filter(entry => entry.status === 'PUBLISHED' && (entry.reviewedAt || entry.operatorPublishedAt) && entry.content.length <= 6000 && resource.url.startsWith('https://'))
     .map(entry => ({ resourceId: resource.id, resourceHash: resource.hash, id: entry.id, hash: entry.hash, version: entry.version })));
   return { resources: rows, corpusHash: hashDocument(eligible), eligibleEntries: eligible.length };
 }

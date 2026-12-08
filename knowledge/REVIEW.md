@@ -1,5 +1,22 @@
 # Base oficial — pacote para revisão B34/B37
 
+## Atualização de alimentação em 07/12/2026
+
+Por solicitação explícita do operador, o pacote [nutrition.operator-authorized.json](nutrition.operator-authorized.json) pode ser publicado sem revisão humana. Ele contém orientações práticas gerais baseadas em notícia do Ministério da Saúde consultada nesta data. O comando abaixo publica somente o pacote indicado, sem criar decisões `EditorialReview` nem preencher `reviewedAt`; `operatorPublishedAt` distingue esta publicação de uma revisão. Não transforma os rascunhos anteriores em materiais disponíveis. Execute as migrations antes da importação:
+
+```sh
+npm run db:deploy
+npm run knowledge:publish-unreviewed -- knowledge/nutrition.operator-authorized.json
+```
+
+A importação é transacional e repetível; preserva IDs e datas e rejeita metadados/textos divergentes, material revisado ou arquivado. O tema `nutrition` deve existir (seed). O conteúdo fica disponível para busca, biblioteca e citações. Arquivar o recurso ou a versão retira a elegibilidade. O serviço público não oferece um endpoint para publicar sem revisão.
+
+A recuperação vigente é `portuguese-ranked-or-v3`: aceita correspondências parciais, prioriza todos os termos e normaliza grafias comuns de alimentação/saudável. A coincidência de termos seleciona candidatos, sem provar que respondem à pergunta; o modelo continua exigindo evidência para responder. O prompt vigente é `synthesis-v3`; o conjunto correspondente é [educational-synthesis-v3-cases.json](../evals/educational-synthesis-v3-cases.json), que inclui a pergunta prática e duas variações. Os conjuntos e relatórios anteriores são históricos, incluindo a ausência esperada na busca AND. O aceite anterior não é uma revisão deste resumo ou desta alteração.
+
+Execução de 07/12/2026: migration e publicação concluídas no banco configurado, sem decisões `EditorialReview`. Typecheck/build, 37 testes unitários e 28 de integração passaram; a integração usou PostgreSQL temporário isolado e geração simulada. Uma geração real separada com `gemini-3.5-flash-lite` respondeu à pergunta “Como ter uma alimentação saudável?” com referência à nova entrada; preflight e geração retornaram HTTP 200. A busca real também recuperou o material para “Como ter uma alimentaçao suadavel?”. Isso confirma o funcionamento desses exemplos, sem representar execução completa dos 24 casos ou revisão humana. O `.env` local foi configurado para Gemini e timeout de 30 segundos; não comprova atualização do backend implantado.
+
+Os registros a seguir descrevem os candidatos anteriores e suas revisões.
+
 Preparado em 05/12/2026. O arquivo [official-sources.draft.json](official-sources.draft.json) contém quatro resumos editoriais preparados por IA, com links de origem, público e referência temporal. O manifesto preserva o estado de preparação em rascunho para importação; o estado editorial vigente está no banco. Em 06/12/2026 foram conferidos quatro recursos e quatro versões publicados, com oito decisões de revisão registradas em nome de Vicente e restritas ao MVP demonstrativo. Esse registro não atesta habilitação profissional, validação clínica ou liberação do Gemini (B37). A origem governamental não equivale à aprovação da adaptação. Não são transcrições dos órgãos oficiais.
 
 | Tema | Fonte consultada | Escopo do resumo |
